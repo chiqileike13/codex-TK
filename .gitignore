@@ -21,3 +21,7 @@ build/
 .poteto-stage/
 
 /.market-local/
+
+.wrangler/
+.dev.vars
+.dev.vars.*

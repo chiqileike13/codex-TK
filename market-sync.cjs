@@ -15,12 +15,9 @@ function save(file,data){
  fs.copyFileSync(temp,file)
  fs.unlinkSync(temp)
 }
-if(process.argv.includes('--bind')){
- const pw=fs.readFileSync(0,'utf8').replace(/[\r\n]+$/,'')
- if(!pw)throw Error('Empty password')
- const salt=c.randomBytes(16)
- save(out+'login.bin',Buffer.concat([salt,seal(key,'login',c.pbkdf2Sync('BESDER\0'+pw,salt,1000000,32,'sha256'))]))
- process.exit(0)
+if(fs.existsSync(root+'/login.bin')){
+ const login=fs.readFileSync(root+'/login.bin')
+ if(login.length===76&&(!fs.existsSync(out+'login.bin')||!fs.readFileSync(out+'login.bin').equals(login)))save(out+'login.bin',login)
 }
 const cache=root+'/state.json',state=fs.existsSync(cache)?JSON.parse(fs.readFileSync(cache)):{}
 let changed=false

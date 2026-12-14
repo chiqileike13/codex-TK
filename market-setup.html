@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';form-action 'none'"><title>TK · 离线设置</title>
+<style>body{font:16px/1.7 system-ui;background:#eff5f4;color:#133b38}main{max-width:480px;margin:6vh auto;background:white;padding:32px;border-radius:16px}button,input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #bdcccb;border-radius:8px;font:inherit;margin:6px 0 12px}button{color:white;background:#00685c}</style>
+<main><h2>TK 市场研究 · 离线设置</h2><p>选择“文档”里的 TK-Market 文件夹。输入希望沿用的密码。此页无法核对旧站，密码只在本机处理。</p>
+<button id="pick">选择 TK-Market 文件夹</button>
+<label>账号<input value="BESDER" readonly></label>
+<label>密码<input type="password" id="first"></label>
+<label>确认密码<input type="password" id="second"></label>
+<button id="save" disabled>保存加密配置</button><output></output></main>
+<script>
+const $=s=>document.querySelector(s),say=t=>$('output').textContent=t
+let folder,bytes
+$('#pick').onclick=async()=>{
+ try{
+ folder=await showDirectoryPicker({mode:'readwrite',startIn:'documents'})
+ bytes=await(await(await folder.getFileHandle('master.bin')).getFile()).arrayBuffer()
+ if(bytes.byteLength!==32)throw Error()
+ $('#save').disabled=false;say('已选择 TK-Market')
+ }catch{say('请用 Edge 或 Chrome 打开，并选择含 master.bin 的 TK-Market 文件夹。')}
+}
+$('#save').onclick=async()=>{
+ const pw=$('#first').value
+ if(!pw||pw!==$('#second').value)return say('请填写两次相同的密码。')
+ try{
+ const enc=new TextEncoder(),s=crypto.subtle,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const base=await s.importKey('raw',enc.encode('BESDER\0'+pw),'PBKDF2',false,['deriveKey'])
+ const k=await s.deriveKey({name:'PBKDF2',salt,iterations:1000000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ const opt={name:'AES-GCM',iv,additionalData:enc.encode('login')}
+ const cipher=await s.encrypt(opt,k,bytes)
+ await s.decrypt(opt,k,cipher)
+ const file=await folder.getFileHandle('login.bin',{create:true}),w=await file.createWritable()
+ await w.write(new Blob([salt,iv,cipher]));await w.close()
+ $('main').textContent='设置完成。请保持 TK 项目的 VS Code 窗口开启，等待同步后再登录。'
+ }catch{say('文件未保存，请检查文件夹写入权限。')}
+}
+</script>

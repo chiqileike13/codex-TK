@@ -18,6 +18,10 @@ function Sync-Project {
         return $false
     }
 
+    if (Test-Path -LiteralPath "$HOME/Documents/TK-Market/source") {
+        node market-sync.cjs | Out-Host
+        if ($LASTEXITCODE -ne 0) { return $false }
+    }
     git add --all | Out-Host
     if ($LASTEXITCODE -ne 0) { return $false }
 

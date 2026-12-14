@@ -20,6 +20,7 @@ if(process.argv.includes('--bind')){
  if(!pw)throw Error('Empty password')
  const salt=c.randomBytes(16)
  save(out+'login.bin',Buffer.concat([salt,seal(key,'login',c.pbkdf2Sync('BESDER\0'+pw,salt,1000000,32,'sha256'))]))
+ process.exit(0)
 }
 const cache=root+'/state.json',state=fs.existsSync(cache)?JSON.parse(fs.readFileSync(cache)):{}
 let changed=false

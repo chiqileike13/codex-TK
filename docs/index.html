@@ -1,15 +1,15 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>TK · 市场研究</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#132d34;font:16px/1.6 system-ui,sans-serif}main{max-width:1030px;margin:6vh auto;padding:24px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #c9d4d5;padding-bottom:16px;letter-spacing:2px;font-weight:700}small{color:#126f64;letter-spacing:2px;font-weight:bold}form{max-width:400px;margin:10vh auto 0;padding:32px;background:white;border-radius:16px;box-shadow:0 12px 50px #2649430d}input,button,a{font:inherit;padding:12px 16px;border-radius:8px;border:1px solid #dbe4e2}input,form button{display:block;width:100%;margin:6px 0 18px}button{background:#00685c;color:white;cursor:pointer;border:0}button:hover{background:#12493f}h1{font-size:30px;margin:8px 0 24px}h2{font-size:18px;margin:28px 0 10px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px}a{display:flex;align-items:center;color:inherit;text-decoration:none;background:white;justify-content:space-between}a:after{content:'→';color:#00806c}a:hover{border-color:#00806c}#msg{text-align:center;color:#805126}nav{height:46px;padding:4px 12px;background:#112f35;color:white;font-size:14px}nav button{font-size:14px;padding:6px 12px;white-space:nowrap}nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}iframe{display:block;width:100%;height:calc(100dvh - 46px);border:0;background:white}[hidden]{display:none!important}
-</style>
+body{background:#10121a;color:#f4ecdc;min-height:100vh}main{margin:2vh auto;max-width:1100px}header{border-color:#38352e}form,.hero,section a,details,.empty{background:#191c26;color:#eee6d6;border:1px solid #393631}form input{background:#10121a;color:#fff;border-color:#484335}small,a:after,#msg{color:#e5be71}button,form button{color:#191712;background:#e6c47c;font-weight:600}button:hover,a:hover{color:#fff;background:#3f3627}.hero{margin-top:28px;padding:28px 34px;border-radius:18px;background:radial-gradient(ellipse at top right,#473d2855,transparent 65%),#191c26}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tabs button,nav button{background:#242834;color:#d6d8df;border:1px solid #494b54}.tabs .on,.tabs button:hover,nav button:hover{color:#131722;background:#e5bf77}details,.empty{padding:16px;border-radius:12px;margin:14px 0}summary{cursor:pointer}details section{margin-top:12px}nav{gap:6px;background:#11141c;overflow:auto}nav button{padding:5px 10px;font-size:13px}nav span{flex:1}nav button:disabled{opacity:.42}#sync{color:#efca7f;background:transparent}#sync:hover{background:#373227}h1{font-size:clamp(21px,4vw,32px)}@media(max-width:760px){nav span{display:none}nav{height:52px}iframe{height:calc(100dvh - 52px)}.hero{padding:18px}.tabs button{padding:10px}main{padding:12px}}</style>
 <main><header>TK / 市场研究<button hidden id="logout">退出</button></header>
 <form hidden><small>RESEARCH LIBRARY</small><h1>登录报告库</h1><label>账号<input required autocomplete="username" id="user"></label><label>密码<input required type="password" autocomplete="current-password" id="pw"></label><button>登录并打开</button></form>
 <p id="msg" role="status">正在加载…</p><div id="list"></div></main>
-<nav hidden><button id="back">← 目录</button><span></span><button id="lock">退出</button></nav>
+<nav hidden><button id="back">← 目录</button><span></span><button id="video" hidden>视频拆解</button><button id="undo" title="Ctrl+Z" disabled>撤销</button><button id="redo" title="Ctrl+Y" disabled>重做</button><button id="sync">连接中</button><button id="lock">退出</button></nav>
 <script>
 const $=s=>document.querySelector(s),enc=new TextEncoder(),msg=$('#msg'),form=$('form'),list=$('#list'),sub=crypto.subtle
 let key,links,url,session=0
-const keyOf=b=>sub.importKey('raw',b,'AES-GCM',false,['decrypt'])
+const keyOf=b=>sub.importKey('raw',b,'AES-GCM',false,['decrypt','encrypt'])
 async function read(name){
  const r=await fetch('data/'+name+'.bin',{cache:'no-cache'})
  if(!r.ok)throw Error('资源暂时不可用，请稍后刷新')
@@ -26,22 +26,179 @@ async function unpack(id){
  return new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip')))
 }
 function clearView(){
+ if(active?.dirty)flush(active);active=null;
  $('iframe')?.remove();if(url)URL.revokeObjectURL(url)
  $('main').hidden=false;$('nav').hidden=true;list.replaceChildren();msg.textContent=''
 }
-function go(id){history.pushState(null,'',id?'?r='+id:location.pathname);render()}
+function marketFrame(seed,route){
+ let touched=false;for(const event of ['pointerdown','keydown','input','change','click'])document.addEventListener(event,ev=>{if(ev.isTrusted)touched=true},true)
+ const data=new Map(Object.entries(seed)),events=new EventTarget(),notify=()=>touched&&parent.postMessage({kind:'edits',data:Object.fromEntries(data)},'*')
+ let writing=false,stack=[],redo=[],anchor=null
+ const stub={get length(){return data.size},key:i=>[...data.keys()][i]??null,getItem:k=>data.get(String(k))??null,
+ setItem(k,v){k=String(k);v=String(v);if(data.get(k)===v)return;data.set(k,v);notify()},
+ removeItem(k){if(data.delete(k))notify()},clear(){data.clear();notify()}}
+ Object.defineProperty(window,'localStorage',{value:stub})
+ const tmp=new Map;Object.defineProperty(window,'sessionStorage',{value:{getItem:k=>tmp.get(k)??null,setItem:(k,v)=>tmp.set(k,String(v)),removeItem:k=>tmp.delete(k),clear:()=>tmp.clear()}})
+ const editable=e=>e?.matches?.('input:not([type=password]):not([type=file]):not([type=hidden]):not([type=button]),textarea,select,[contenteditable=true]')
+ const val=e=>e.isContentEditable?e.textContent:e.type==='checkbox'||e.type==='radio'?e.checked:e.value
+ function selector(e){
+ if(e.id)return '#'+CSS.escape(e.id)
+ let out=e.tagName;for(const a of e.attributes)if(a.name.startsWith('data-')||a.name==='name')out+='['+a.name+'="'+CSS.escape(a.value)+'"]'
+ if(document.querySelectorAll(out).length===1)return out
+ let path=[];while(e&&e!==document.body){if(e.id){path.unshift('#'+CSS.escape(e.id));break}path.unshift(e.localName+':nth-child('+([...e.parentElement.children].indexOf(e)+1)+')');e=e.parentElement}return path.join('>')
+ }
+ const state=()=>parent.postMessage({kind:'history',undo:!!stack.length,redo:!!redo.length},'*')
+ function begin(e){if(writing||!editable(e))return;anchor={e,key:selector(e),before:val(e),tag:e.tagName,type:e.type}}
+ for(let name of ['focusin','pointerdown'])document.addEventListener(name,e=>{if(!anchor||anchor.e!==e.target||name==='focusin')begin(e.target)},true)
+ document.addEventListener('beforeinput',e=>{if(anchor?.e!==e.target)begin(e.target)},true)
+ for(let name of ['input','change','focusout'])document.addEventListener(name,ev=>{
+ let e=ev.target;if(writing||!editable(e)||anchor?.e!==e)return
+ let after=val(e),last=stack.at(-1)
+ if(last&&last.edit===anchor){last.after=after;if(after===last.before)stack.pop()}
+ else if(after!==anchor.before){stack.push({edit:anchor,before:anchor.before,after});if(stack.length>60)stack.shift();redo=[]}
+ if(name!=='input')anchor=null
+ state()
+ },true)
+ function replay(back){
+ let a=back?stack:redo,b=back?redo:stack,r=a.at(-1);if(!r)return false
+ let e=r.edit.e.isConnected?r.edit.e:document.querySelector(r.edit.key)
+ if(!e||e.tagName!==r.edit.tag||e.type!==r.edit.type||val(e)!==(back?r.after:r.before)){parent.postMessage({kind:'stale'},'*');return false}
+ writing=true;anchor=null
+ try{let v=back?r.before:r.after
+ if(e.isContentEditable)e.textContent=v;else if(typeof v==='boolean')e.checked=v;else e.value=v
+ e.dispatchEvent(new Event('input',{bubbles:true}));let target=e.isConnected?e:document.querySelector(r.edit.key);if(target){if(!e.isConnected&&typeof v!=='boolean')target.value=v;target.dispatchEvent(new Event('change',{bubbles:true}))}
+ a.pop();b.push(r);state();return true
+ }finally{writing=false}
+ }
+ window.addEventListener('keydown',ev=>{if(!(ev.ctrlKey||ev.metaKey)||ev.altKey||ev.isComposing)return
+ let k=ev.key.toLowerCase();if(!['y','z'].includes(k))return
+ if(replay(k==='z'&&!ev.shiftKey)){ev.preventDefault();ev.stopImmediatePropagation()}},true)
+ window.addEventListener('message',e=>{if(e.source!==parent)return;if(e.data==='undo'||e.data==='redo')replay(e.data==='undo')})
+ document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return
+ if(a.href.startsWith('about:blank#')){e.preventDefault();parent.postMessage(a.hash,'*')}
+ if(a.dataset.shot){e.preventDefault();parent.postMessage({kind:'shot',id:a.dataset.shot},'*')}
+ },true)
+ window.addEventListener('DOMContentLoaded',()=>{
+ if(route.shot){const el=document.getElementById('video-'+route.shot);if(el){if(el.tagName==='DETAILS')el.open=true;requestAnimationFrame(()=>el.scrollIntoView())}}
+ if(route.casePage){
+ const attach=()=>{for(const row of document.querySelectorAll('#videoRows tr')){if(row.querySelector("[data-shot]"))continue;let id=row.querySelector('.video-meta')?.textContent.match(/ID\s*(\d{19})/)?.[1];if(!id)continue
+ let a=document.createElement('a');a.href='#';a.textContent='查看镜头拆解 ↗';a.dataset.shot=id;row.querySelector('.video-actions')?.append(a)}};attach();let target=document.getElementById('videoRows');if(target)new MutationObserver(attach).observe(target,{childList:true})
+ }
+ })
+}
+const HEX=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
+const base64=b=>{let s='';for(let i=0;i<b.length;i+=16384)s+=String.fromCharCode(...b.subarray(i,i+16384));return btoa(s)}
+const from64=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0))
+let editSecret='',api='',active=null,stores=new Map()
+const status=(s,t)=>{s.label=t;if(s===active)$('#sync').textContent=t}
+async function initCloud(bytes){
+ const raw=new Uint8Array(bytes),salt=enc.encode('tk-market/edit-auth/v1')
+ editSecret=HEX(await sub.digest('SHA-256',new Uint8Array([...raw,...salt])))
+ api=(await fetch('sync.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))).endpoint||''
+ if(api!=='https://tk-market-edits.chiqileike13.workers.dev')api=''
+}
+async function packDraft(id,data){
+ const raw=await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+ const iv=crypto.getRandomValues(new Uint8Array(12)),body=await sub.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('draft:'+id)},key,raw)
+ const buf=new Uint8Array(12+body.byteLength);buf.set(iv);buf.set(new Uint8Array(body),12);return base64(buf)
+}
+async function unseal(id,b){
+ const raw=await openBytes(key,from64(b),'draft:'+id)
+ return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+}
+async function remote(s,body){
+ const headers={Authorization:'Bearer '+editSecret}
+ if(body)headers['If-Match']=String(s.rev)
+ const r=await fetch(api+'/v1/'+s.id,{method:body?'PUT':'GET',headers,body,signal:AbortSignal.timeout(16000),cache:'no-store'})
+ if(!r.ok)throw Error(String(r.status));return r.json()
+}
+function disk(s,v){try{localStorage.setItem('market-v1:'+s.id,JSON.stringify(v));return true}catch{return false}}
+async function draft(id){
+ if(stores.get(id)?.dirty||stores.get(id)?.busy)return stores.get(id)
+ let local=JSON.parse(localStorage.getItem('market-v1:'+id)||'null')
+ const s={id,rev:local?.rev||0,data:{},dirty:!!local?.dirty,seq:0}
+ if(local?.body)s.data=await unseal(id,local.body)
+ if(api)try{
+ const v=await remote(s)
+ if(s.dirty&&v.body!==local.body&&s.rev!==v.rev){s.conflict=true;status(s,'版本冲突 · 已保留本机')}
+ else if(!s.dirty||v.body===local?.body){s.data=v.body?await unseal(id,v.body):{};s.rev=v.rev;s.dirty=false;disk(s,{rev:v.rev,body:v.body,dirty:false});status(s,'云端已连接')}
+ else status(s,'等待上传')
+ }catch{status(s,'云端暂不可用')}
+ else status(s,'仅本机暂存')
+ stores.set(id,s);if(s.dirty&&!s.conflict)flush(s);return s
+}
+async function flush(s){
+ if(s.busy||!s.dirty)return
+ s.busy=true;const seq=s.seq
+ try{
+ const body=await packDraft(s.id,s.data)
+ const local=disk(s,{rev:s.rev,body,dirty:true})
+ if(s.conflict){status(s,'版本冲突 · 请导出备份');return}
+ if(!api){status(s,local?'已暂存本机':'保存失败，请导出');return}
+ status(s,'正在同步…')
+ try{
+ const v=await remote(s,body);s.rev=v.rev
+ if(s.seq===seq){s.dirty=false;disk(s,{body,rev:s.rev,dirty:false});status(s,'云端已保存 · v'+s.rev)}
+ }catch(e){
+ if(e.message==='409'){s.conflict=true;status(s,'版本冲突 · 请导出备份')}
+ else status(s,local?'已暂存 · 点击重试':'保存失败，请导出')
+ }
+ }catch{status(s,'加密失败，请导出')}
+ finally{s.busy=false;if(s.seq!==seq)flush(s)}
+}
+function changed(s,data){s.data=data;s.dirty=true;s.seq++;status(s,'保存中…');clearTimeout(s.timer);s.timer=setTimeout(()=>flush(s),240)}
+window.addEventListener('online',()=>stores.forEach(s=>flush(s)))
+window.addEventListener('beforeunload',e=>{if([...stores.values()].some(s=>s.dirty)){e.preventDefault();e.returnValue=''}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stores.forEach(s=>flush(s))})
+$('#sync').onclick=()=>{if(active?.conflict){alert('其他窗口已有更新。先导出完整 JSON 备份当前报表。确认备份后再选用云端版本。');if(confirm('已另存本机内容并确认使用云端版本？')){localStorage.removeItem('market-v1:'+active.id);active.dirty=false;location.reload()}}else if(active?.dirty)flush(active);else location.reload()}
+window.addEventListener('keydown',e=>{if(!active||!(e.ctrlKey||e.metaKey)||!['z','y'].includes(e.key.toLowerCase()))return;e.preventDefault();$('#'+(e.shiftKey||e.key.toLowerCase()==='y'?'redo':'undo')).click()})
+
+
+const countries={BR:'巴西',US:'美国',MX:'墨西哥'},channels={tk:'TikTok Shop',ml:'美客多',amz:'Amazon'}
+function meta([group,i,title,c,p,type]){
+ return {group,i,title,c:c||([1,2,3,4,5,12,13,16,17,18].includes(i)?'BR':[6,7,8,9,10,14,15,20,21].includes(i)?'MX':''),p:p||(i===8?'ml':i===9?'amz':i===6?'all':'tk'),type:type||([2,20,21].includes(i)?'evidence':'report')}
+}
+function element(tag,text,css){let n=document.createElement(tag);n.textContent=text||'';if(css)n.className=css;return n}
+function library(){
+ let q=new URLSearchParams(location.search),c=q.get('site')||'BR',p=q.get('platform')||'tk'
+ const items=links.map(meta)
+ function groupButtons(dict,k,selected){
+ let div=element('div',null,'tabs')
+ for(let [id,name] of Object.entries(dict)){
+ let btn=element('button',name,id===selected?'on':'');btn.setAttribute('aria-pressed',id===selected)
+ btn.onclick=()=>{q.set(k,id);q.delete('r');q.delete('shot');history.pushState(null,'','?'+q);render()};div.append(btn)
+ }return div}
+ let box=element('div',null,'hero');box.append(element('small','MARKET INTELLIGENCE'),element('h1','选择市场与平台'),groupButtons(countries,'site',c),groupButtons(channels,'platform',p));list.append(box)
+ let match=items.filter(x=>x.c===c&&(x.p===p||x.p==='all'))
+ let current=match.filter(x=>x.type==='report'&&x.p===p)
+ function showCards(container,rows){
+ let area=element('section')
+ for(let row of rows){
+ let a=element('a',row.title);a.href='?r='+row.i
+ a.onclick=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();go(row.i)};area.append(a)}
+ container.append(area)}
+ list.append(element('h2',countries[c]+' / '+channels[p]+'　'+current.length+' 份报告'))
+ if(current.length)showCards(list,current.sort((a,b)=>Number(b.i>=22)-Number(a.i>=22)))
+ else list.append(element('p','该组合尚未导入独立市场数据。切换平台查看已发布报告。','empty'))
+ function detail(title,rows,open=false){if(!rows.length)return;let d=element('details');d.open=open;d.append(element('summary',title+'　'+rows.length));showCards(d,rows);list.append(d)}
+ detail('视频拆解与证据',match.filter(x=>x.type==='evidence'&&p==='tk'),c==='BR')
+ detail('跨平台对照',match.filter(x=>x.p==='all'))
+ detail('其他市场与模板',items.filter(x=>!x.c))
+}
+function go(id,shot){
+ let q=new URLSearchParams(location.search),e=links?.map(meta).find(x=>x.i===id)
+ if(e?.c){q.set('site',e.c);if(e.p!=='all')q.set('platform',e.p)}
+ if(id)q.set('r',id);else q.delete('r');if(shot)q.set('shot',shot);else q.delete('shot')
+ history.pushState(null,'',location.pathname+(q.size?'?'+q:''));render()
+}
+for(let k of ['undo','redo'])$('#'+k).onclick=()=>$('iframe')?.contentWindow.postMessage(k,'*')
+$('#video').onclick=()=>go(active.id===2?1:2)
+
 async function render(){
  const token=++session;clearView()
  const id=Number(new URLSearchParams(location.search).get('r'))
  const entry=links.find(x=>x[1]===id)
- if(!entry){
- let group,box
- for(const [g,i,title] of links){
- if(group!==g){group=g;let h=document.createElement('h2');h.textContent=g;box=document.createElement('section');list.append(h,box)}
- let a=document.createElement('a');a.href='?r='+i;a.textContent=title;a.onclick=e=>{e.preventDefault();go(i)};box.append(a)
- }
- return
- }
+ if(!entry){library();return}
  msg.textContent='正在解密 · '+entry[2]
  try{
  const response=await unpack(id)
@@ -50,18 +207,31 @@ async function render(){
  else if(id===10)html=(await response.text()).replaceAll('VOC原评论与问题.html','about:blank#voc').replaceAll('批量采集流程.md','about:blank#guide')
  else html=await response.blob()
  if(token!==session)return
- const shim='<meta charset="utf-8"><meta name="referrer" content="no-referrer"><script>for(const name of ["localStorage","sessionStorage"]){const m=new Map;Object.defineProperty(window,name,{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}})}document.addEventListener("click",e=>{const a=e.target.closest("a");if(a?.href.startsWith("about:blank#")){e.preventDefault();parent.postMessage(a.hash,"*")}},true)<\/script>'
- const content=typeof html==='string'?html:await html.text();if(token!==session)return
- const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.title=entry[2];f.srcdoc='<!doctype html>'+shim+content
+ const content=typeof html==='string'?html:await html.text()
+ const s=await draft(id)
+ if(token!==session)return
+ active=s;status(s,s.label);$('#undo').disabled=$('#redo').disabled=true
+ $('#video').hidden=id!==1&&id!==2;$('#video').textContent=id===1?'视频拆解':'保护壳报告'
+ const route={casePage:id===1,shot:new URLSearchParams(location.search).get('shot')}
+ const shim='<meta charset="utf-8"><meta name="referrer" content="no-referrer"><script>('+marketFrame.toString()+')('+JSON.stringify(s.data).replace(/</g,'\\u003c')+','+JSON.stringify(route).replace(/</g,'\\u003c')+')<\/script>'
+ const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.title=entry[2];f.srcdoc='<!doctype html>'+shim+content.replace(/<!doctype html>/i,'').replaceAll('原片已保存至文件包','原片见本地项目包').replaceAll('未拆解',id===1?'可查看镜头拆解':'未拆解').replace('document.documentElement.outerHTML;', "document.documentElement.outerHTML.replace(document.scripts[0].outerHTML,'');").replace('document.scripts].slice(1)','document.scripts].slice(2)')
  $('nav span').textContent=entry[2];$('main').hidden=true;$('nav').hidden=false;document.body.append(f)
  }catch{msg.textContent='报告未能加载，请刷新重试。';list.innerHTML='<button>返回目录</button>';list.firstChild.onclick=()=>go(0)}
 }
-window.onmessage=e=>{if(e.source===$('iframe')?.contentWindow&&['#voc','#guide'].includes(e.data))go(e.data==='#voc'?20:21)}
+window.onmessage=e=>{
+ if(!active||e.source!==$('iframe')?.contentWindow)return
+ const m=e.data
+ if(['#voc','#guide'].includes(m))return go(m==='#voc'?20:21)
+ if(m?.kind==='shot'&&active.id===1&&/^\d{19}$/.test(m.id))return go(2,m.id)
+ if(m?.kind==='history'){$('#undo').disabled=!m.undo;$('#redo').disabled=!m.redo}
+ if(m?.kind==='stale')status(active,'字段已变化，未撤销')
+ if(m?.kind==='edits'&&m.data&&typeof m.data==='object')changed(active,m.data)
+}
 window.onpopstate=()=>{if(links)render()}
 $('#back').onclick=()=>go(0)
 $('#lock').onclick=$('#logout').onclick=()=>{sessionStorage.removeItem('tk-key');location.replace(location.pathname)}
 async function unlock(bytes){
- key=await keyOf(bytes);links=await(await unpack('catalog')).json()
+ key=await keyOf(bytes);await initCloud(bytes);links=await(await unpack('catalog')).json()
  sessionStorage.setItem('tk-key',btoa(String.fromCharCode(...new Uint8Array(bytes))))
  form.hidden=true;form.reset();$('#logout').hidden=false;render()
 }

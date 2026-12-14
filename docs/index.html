@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>TK · 市场研究</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#132d34;font:16px/1.6 system-ui,sans-serif}main{max-width:1030px;margin:6vh auto;padding:24px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #c9d4d5;padding-bottom:16px;letter-spacing:2px;font-weight:700}small{color:#126f64;letter-spacing:2px;font-weight:bold}form{max-width:400px;margin:10vh auto 0;padding:32px;background:white;border-radius:16px;box-shadow:0 12px 50px #2649430d}input,button,a{font:inherit;padding:12px 16px;border-radius:8px;border:1px solid #dbe4e2}input,form button{display:block;width:100%;margin:6px 0 18px}button{background:#00685c;color:white;cursor:pointer;border:0}button:hover{background:#12493f}h1{font-size:30px;margin:8px 0 24px}h2{font-size:18px;margin:28px 0 10px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px}a{display:flex;align-items:center;color:inherit;text-decoration:none;background:white;justify-content:space-between}a:after{content:'→';color:#00806c}a:hover{border-color:#00806c}#msg{text-align:center;color:#805126}nav{height:46px;padding:4px 12px;background:#112f35;color:white;font-size:14px}nav button{font-size:14px;padding:6px 12px;white-space:nowrap}nav span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}iframe{display:block;width:100%;height:calc(100dvh - 46px);border:0;background:white}[hidden]{display:none!important}
+</style>
+<main><header>TK / 市场研究<button hidden id="logout">退出</button></header>
+<form hidden><small>RESEARCH LIBRARY</small><h1>登录报告库</h1><label>账号<input required autocomplete="username" id="user"></label><label>密码<input required type="password" autocomplete="current-password" id="pw"></label><button>登录并打开</button></form>
+<p id="msg" role="status">正在加载…</p><div id="list"></div></main>
+<nav hidden><button id="back">← 目录</button><span></span><button id="lock">退出</button></nav>
+<script>
+const $=s=>document.querySelector(s),enc=new TextEncoder(),msg=$('#msg'),form=$('form'),list=$('#list'),sub=crypto.subtle
+let key,links,url,session=0
+const keyOf=b=>sub.importKey('raw',b,'AES-GCM',false,['decrypt'])
+async function read(name){
+ const r=await fetch('data/'+name+'.bin',{cache:'no-cache'})
+ if(!r.ok)throw Error('资源暂时不可用，请稍后刷新')
+ return new Uint8Array(await r.arrayBuffer())
+}
+function openBytes(k,b,id){return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:enc.encode(id)},k,b.subarray(12))}
+async function unpack(id){
+ const chunks=[]
+ for(let j=0;;j++){
+ const b=await read(id+(j?'-'+j:''))
+ chunks.push(await openBytes(key,b.subarray(1),id+':'+j+':'+b[0]))
+ if(b[0])break
+ }
+ return new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip')))
+}
+function clearView(){
+ $('iframe')?.remove();if(url)URL.revokeObjectURL(url)
+ $('main').hidden=false;$('nav').hidden=true;list.replaceChildren();msg.textContent=''
+}
+function go(id){history.pushState(null,'',id?'?r='+id:location.pathname);render()}
+async function render(){
+ const token=++session;clearView()
+ const id=Number(new URLSearchParams(location.search).get('r'))
+ const entry=links.find(x=>x[1]===id)
+ if(!entry){
+ let group,box
+ for(const [g,i,title] of links){
+ if(group!==g){group=g;let h=document.createElement('h2');h.textContent=g;box=document.createElement('section');list.append(h,box)}
+ let a=document.createElement('a');a.href='?r='+i;a.textContent=title;a.onclick=e=>{e.preventDefault();go(i)};box.append(a)
+ }
+ return
+ }
+ msg.textContent='正在解密 · '+entry[2]
+ try{
+ const response=await unpack(id)
+ let html
+ if(id===21){const pre=document.createElement('pre');pre.style='white-space:pre-wrap;line-height:1.8;max-width:850px;margin:5vh auto';pre.textContent=await response.text();html=pre.outerHTML}
+ else if(id===10)html=(await response.text()).replaceAll('VOC原评论与问题.html','about:blank#voc').replaceAll('批量采集流程.md','about:blank#guide')
+ else html=await response.blob()
+ if(token!==session)return
+ const shim='<meta charset="utf-8"><meta name="referrer" content="no-referrer"><script>for(const name of ["localStorage","sessionStorage"]){const m=new Map;Object.defineProperty(window,name,{value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}})}document.addEventListener("click",e=>{const a=e.target.closest("a");if(a?.href.startsWith("about:blank#")){e.preventDefault();parent.postMessage(a.hash,"*")}},true)<\/script>'
+ url=URL.createObjectURL(new Blob(['<!doctype html>',shim,html],{type:'text/html;charset=utf-8'}))
+ const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.title=entry[2];f.src=url
+ $('nav span').textContent=entry[2];$('main').hidden=true;$('nav').hidden=false;document.body.append(f)
+ }catch{msg.textContent='报告未能加载，请刷新重试。';list.innerHTML='<button>返回目录</button>';list.firstChild.onclick=()=>go(0)}
+}
+window.onmessage=e=>{if(e.source===$('iframe')?.contentWindow&&['#voc','#guide'].includes(e.data))go(e.data==='#voc'?20:21)}
+window.onpopstate=()=>{if(links)render()}
+$('#back').onclick=()=>go(0)
+$('#lock').onclick=$('#logout').onclick=()=>{sessionStorage.removeItem('tk-key');location.replace(location.pathname)}
+async function unlock(bytes){
+ key=await keyOf(bytes);links=await(await unpack('catalog')).json()
+ sessionStorage.setItem('tk-key',btoa(String.fromCharCode(...new Uint8Array(bytes))))
+ form.hidden=true;form.reset();$('#logout').hidden=false;render()
+}
+form.onsubmit=async e=>{
+ e.preventDefault();msg.textContent='正在验证…';$('form button').disabled=true
+ try{
+ const b=await read('login'),base=await sub.importKey('raw',enc.encode($('#user').value.trim()+'\0'+$('#pw').value),'PBKDF2',false,['deriveKey'])
+ const k=await sub.deriveKey({name:'PBKDF2',salt:b.slice(0,16),iterations:1000000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])
+ await unlock(await openBytes(k,b.subarray(16),'login'))
+ }catch(err){msg.textContent=err.name==='OperationError'?'账号或密码有误': '暂时无法登录，请检查网络或稍后刷新'}
+ finally{$('form button').disabled=false}
+}
+;(async()=>{
+ const saved=sessionStorage.getItem('tk-key')
+ if(saved)try{return await unlock(Uint8Array.from(atob(saved),c=>c.charCodeAt(0)))}catch{sessionStorage.removeItem('tk-key')}
+ form.hidden=false;msg.textContent=''
+})()
+</script></html>

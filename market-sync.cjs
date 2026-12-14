@@ -21,8 +21,33 @@ if(fs.existsSync(root+'/login.bin')){
 }
 const cache=root+'/state.json',state=fs.existsSync(cache)?JSON.parse(fs.readFileSync(cache)):{}
 let changed=false
-for(let i=1;i<=22;i++){
- const id=i===22?'catalog':i, file=i===22?root+'/catalog.json':src+i+(i===21?'.md':'.html')
+const catalog=JSON.parse(fs.readFileSync(root+'/catalog.json','utf8'))
+const registry=root+'/reports.json'
+const extra=fs.existsSync(registry)?JSON.parse(fs.readFileSync(registry,'utf8')):[]
+// Only explicitly published HTML belongs here. Keep IDs stable across edits.
+const publish=path.join(root,'publish')
+fs.mkdirSync(publish,{recursive:true})
+for(const file of fs.readdirSync(publish)){
+ const m=file.match(/^(BR|MX|US)_(tk|amz|ml)_(.+)\.html$/i)
+ if(!m)continue
+ const rel='publish/'+file
+ if(extra.some(x=>x.file===rel))continue
+ const id=Math.max(25,...extra.map(x=>x.id))+1
+ extra.push({id,file:rel,group:m[1].toUpperCase(),country:m[1].toUpperCase(),platform:m[2].toLowerCase(),title:m[3]})
+ fs.writeFileSync(registry,JSON.stringify(extra,null,2))
+}
+const jobs=Array.from({length:21},(_,i)=>[i+1,src+(i+1)+(i===20?'.md':'.html')])
+for(const item of extra){
+ if(!Number.isSafeInteger(item.id)||item.id<22||jobs.some(([i])=>i===item.id))throw Error('Duplicate report id')
+ const file=path.resolve(root,item.file)
+ if(!file.startsWith(path.resolve(root)+path.sep)||!file.endsWith('.html'))throw Error('Bad report path')
+ jobs.push([item.id,file])
+ catalog.push([item.group,item.id,item.title,item.country,item.platform,item.type||'report'])
+}
+const expanded=root+'/catalog-expanded.json',next=JSON.stringify(catalog)
+if(!fs.existsSync(expanded)||fs.readFileSync(expanded,'utf8')!==next)fs.writeFileSync(expanded,next)
+jobs.push(['catalog',expanded])
+for(const [id,file] of jobs){
  const stat=fs.statSync(file),stamp=stat.size+'-'+stat.mtimeMs
  if(!stat.size)throw Error('Empty file '+id)
  if(state[id]?.stamp===stamp && state[id].files.every(f=>fs.existsSync(out+f)))continue

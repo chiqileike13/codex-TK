@@ -203,7 +203,13 @@ $('#video').onclick=()=>go(active.id===2?1:2)
 
 async function render(){
  const token=++session;clearView()
- const id=Number(new URLSearchParams(location.search).get('r'))
+ const q=new URLSearchParams(location.search)
+ let id=Number(q.get('r'))
+ const alias=/^alias:(\d+)$/.exec(links.find(row=>row[1]===id)?.[5]||'')
+ if(alias&&links.some(row=>row[1]===Number(alias[1])&&row[5]==='report')){
+  id=Number(alias[1]);q.set('r',String(id))
+  history.replaceState(null,'',location.pathname+'?'+q+location.hash)
+ }
  const entry=links.find(x=>x[1]===id)
  if(!entry){library();return}
  msg.textContent='正在解密 · '+entry[2]

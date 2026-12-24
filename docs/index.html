@@ -25,7 +25,33 @@ async function unpack(id){
  }
  return new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip')))
 }
+// Each preview is bound to the current report and clip ID. Only ciphertext is stored in Pages.
+let previewJob=null
+function stopPreview(){
+ previewJob?.controller.abort()
+ previewJob=null
+}
+async function readPreview(frame,m){
+ const report=active?.id
+ if(!report||typeof m.id!=='string'||!/^\d{19}$/.test(m.id)||typeof m.asset!=='string'||!/^[a-f0-9]{64}$/.test(m.asset)||!Number.isSafeInteger(m.serial))return
+ stopPreview()
+ const job=previewJob={controller:new AbortController(),serial:m.serial}
+ const send=bytes=>{
+  if(previewJob===job&&active?.id===report&&frame===$('iframe')?.contentWindow)
+   frame.postMessage({kind:'clip-result',id:m.id,serial:m.serial,bytes},'*',bytes?[bytes]:[])
+ }
+ const timer=setTimeout(()=>job.controller.abort(),60000)
+ try{
+  const response=await fetch('data/clips/'+m.asset+'.bin',{signal:job.controller.signal,redirect:'error',credentials:'omit',cache:'force-cache'})
+  if(!response.ok||Number(response.headers.get('Content-Length'))>32000000)throw Error('clip unavailable')
+  const bytes=new Uint8Array(await response.arrayBuffer())
+  if(bytes.length<29||bytes.length>32000000||HEX(await sub.digest('SHA-256',bytes))!==m.asset)throw Error('clip integrity')
+  send(await openBytes(key,bytes,'market-clip-v1:'+report+':'+m.id))
+ }catch{send(null)}
+ finally{clearTimeout(timer);if(previewJob===job)previewJob=null}
+}
 function clearView(){
+ stopPreview()
  if(active?.dirty)flush(active);active=null;
  $('iframe')?.remove();if(url)URL.revokeObjectURL(url)
  $('main').hidden=false;$('nav').hidden=true;list.replaceChildren();msg.textContent=''
@@ -227,13 +253,15 @@ async function render(){
  $('#video').hidden=id!==1&&id!==2;$('#video').textContent=id===1?'视频拆解':'保护壳报告'
  const route={market:[22,23,24,26].includes(id),casePage:id===1,shot:new URLSearchParams(location.search).get('shot')}
  const shim='<meta charset="utf-8"><meta name="referrer" content="no-referrer"><script>('+marketFrame.toString()+')('+JSON.stringify(s.data).replace(/</g,'\\u003c')+','+JSON.stringify(route).replace(/</g,'\\u003c')+')<\/script>'
- const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.title=entry[2];f.srcdoc='<!doctype html>'+shim+content.replace(/<!doctype html>/i,'').replaceAll('原片已保存至文件包','原片见本地项目包').replaceAll('未拆解',id===1?'可查看镜头拆解':'未拆解').replace('document.documentElement.outerHTML;', "document.documentElement.outerHTML.replace(document.scripts[0].outerHTML,'');").replace('document.scripts].slice(1)','document.scripts].slice(2)')
+ const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.allowFullscreen=true;f.title=entry[2];f.srcdoc='<!doctype html>'+shim+content.replace(/<!doctype html>/i,'').replaceAll('原片已保存至文件包','原片见本地项目包').replaceAll('未拆解',id===1?'可查看镜头拆解':'未拆解').replace('document.documentElement.outerHTML;', "document.documentElement.outerHTML.replace(document.scripts[0].outerHTML,'');").replace('document.scripts].slice(1)','document.scripts].slice(2)')
  $('nav span').textContent=entry[2];$('main').hidden=true;$('nav').hidden=false;document.body.append(f)
  }catch{msg.textContent='报告未能加载，请刷新重试。';list.innerHTML='<button>返回目录</button>';list.firstChild.onclick=()=>go(0)}
 }
 window.onmessage=e=>{
  if(!active||e.source!==$('iframe')?.contentWindow)return
  const m=e.data
+ if(m?.kind==='clip-read')return readPreview(e.source,m)
+ if(m?.kind==='clip-stop'&&previewJob?.serial===m.serial)return stopPreview()
  if(m?.kind==='market-page'&&[22,23,24,26].includes(active.id)){
  const dest=new Map([['BR.html',22],['MX.html',23],['US.html',24],['index.html',26]]).get(m.page)
  if(dest && links.some(row=>row[1]===dest))go(dest)

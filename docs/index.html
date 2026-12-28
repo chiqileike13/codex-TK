@@ -42,7 +42,8 @@ async function readPreview(frame,m){
  }
  const timer=setTimeout(()=>job.controller.abort(),60000)
  try{
-  const response=await fetch('data/clips/'+m.asset+'.bin',{signal:job.controller.signal,redirect:'error',credentials:'omit',cache:'force-cache'})
+  const clipRoot=String(report)==='28'&&m.brushLibrary===true?'https://raw.githubusercontent.com/chiqileike13/codex-TK/main/brush-clips/':'data/clips/'
+  const response=await fetch(clipRoot+m.asset+'.bin',{signal:job.controller.signal,redirect:'error',credentials:'omit',cache:'force-cache'})
   if(!response.ok||Number(response.headers.get('Content-Length'))>32000000)throw Error('clip unavailable')
   const bytes=new Uint8Array(await response.arrayBuffer())
   if(bytes.length<29||bytes.length>32000000||HEX(await sub.digest('SHA-256',bytes))!==m.asset)throw Error('clip integrity')

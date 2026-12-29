@@ -39,4 +39,24 @@ test('only persist a fully identified application; do not compete with new offic
  a.ok(!C.visible({...verified,application:undefined},earlier,[],now))
  a.ok(!C.visible(verified,earlier,[],now+24*60*60000))
 })
+test('the scheduled path handles a bare self-report with an actual per-product check, not a repeated invitation or question',()=>{
+ const {simulator}=require('./patrol-sim.cjs'),p=person(),input=[{n,rows:structuredClone(p.thread.rows)}]
+ const seen=[]
+ const sim=simulator({people:[p],records:{catalog},sampleLookup(names,stop,row){
+  seen.push(...names);row({...q,at:new Date().toISOString()})
+ }})
+ const e=sim.round(input).events[0]
+ a.equal(e.status,'sent');a.equal(e.applied,true);a.equal(e.claimVerified,sku)
+ a.ok(e.verified&&e.threadSynced);a.ok(!e.sampleStep);a.doesNotMatch(e.reply,/toque|solicite|[?]/i)
+ a.match(e.reply,/casa.*loja/)
+ sim.round(input);a.equal(sim.metrics().clicks,1);a.equal(sim.metrics().calls,0);a.deepEqual(seen,[n])
+})
+test('an unverified claim cannot become a fake approval, another solicitation, or a lost receipt',()=>{
+ const {simulator}=require('./patrol-sim.cjs')
+ for(const data of [{...q,stage:'已取消'},{...q,n:'another'},{...q,title:'剩余 6 天'},{...q,empty:true,hit:false,candidates:0}]){
+  const p=person(),sim=simulator({people:[p],records:{catalog},sampleLookup(names,stop,row){row({...data,at:new Date().toISOString()})}})
+  const e=sim.round([{n,rows:p.thread.rows}]).events[0]
+  a.ok(!e.claimVerified&&!e.sampleStep);a.doesNotMatch(e.reply||'',/toque|solicite|aprovad|em análise/i)
+ }
+})
 

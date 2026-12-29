@@ -50,16 +50,17 @@ function intent(p,{selected=false,prior=[]}={}){
  const scene=/sim estou construindo/.test(s)&&/vitrine/.test(offer)&&/ideia/.test(offer)
  const experience=/fornece amostra gratis/.test(s)&&/trabalhei.{0,20}escadas/.test(s)
  const request=/faco o video.{0,30}dia a dia/.test(s)&&/uso escada/.test(s)
- if(!yes.test(s)&&!(selected&&(scene||experience||request)))return
+ const asks=/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,!. ]+)?(?:(?:como|onde) (?:faco (?:pra|para) |posso |consigo )?(?:pedir|solicitar|receber)|(?:posso|consigo) (?:pedir|solicitar|receber)|(?:voces? )?(?:enviam|mandam|fornecem)) (?:uma |a )?amostra(?: gratis)?(?: da escada)?[!? .]*$/.test(recent)
+ if(!asks&&!yes.test(s)&&!(selected&&(scene||experience||request)))return
  if(!selected){
   // Never let the invitation replace a real question, attachment, negotiation or negative.
   if(!category||rows.slice(rows.findLastIndex(r=>r.side==='out')+1).some(r=>r.image||r.pics?.length||!r.body))return
   const clean=recent.replace(/^(?:(?:oi|ola|boa tarde|bom dia|boa noite|tudo bem)[!,. ]+)+/,'').replace(/[!. ,\p{Extended_Pictographic}\uFE0F]+$/gu,'')
-  if(!/^(?:(?:eu )?(?:topo(?: sim| a parceria)?|tenho interesse(?: sim| na parceria)?|aceito (?:sim|a parceria|participar)|quero (?:sim|participar|fazer a parceria)|adoraria fazer uma parceria|quero (?:uma |a )?amostra(?: gratis)?|vou solicitar a amostra(?: entao)?|topo gravar(?: um video)?(?: (?:da|com a) escada)?))$/.test(clean))return
+  if(!asks&&!/^(?:(?:eu )?(?:topo(?: sim| a parceria)?|tenho interesse(?: sim| na parceria)?|aceito (?:sim|a parceria|participar)|quero (?:sim|participar|fazer a parceria)|adoraria fazer uma parceria|quero (?:uma |a )?amostra(?: gratis)?|vou solicitar a amostra(?: entao)?|topo gravar(?: um video)?(?: (?:da|com a) escada)?))$/.test(clean))return
  }
  if(!category&&!(selected&&hasIpad&&hasMac&&!hasLadder))return
  if((hasIpad||hasMac)&&/nao tenho|incompativel|outro modelo/.test(s))return
- return {kind:'first',category:category||'cases'}
+ return {kind:'first',category:category||'cases',asks}
 }
 function action(p,q,now=Date.now(),options={}){
  const x=intent(p,options)
@@ -82,10 +83,10 @@ function action(p,q,now=Date.now(),options={}){
   const ladder=x.category==='ladder'
   const item=ladder?'da escada':x.category==='ipad'?'da capa para iPad':x.category==='mac'?'do kit para MacBook Neo':'do produto compatível'
   const subject=ladder?'梯子':x.category==='ipad'?'iPad 保护壳':x.category==='mac'?'MacBook Neo 套装':'适配商品'
-  const prefix=lead||(ladder?'Que bom que topa a parceria! 😊':'Que bom que topa! Confira primeiro se o modelo indicado no convite é o do seu aparelho. 😊')
+  const prefix=lead||(ladder?(x.asks?'Para a escada, o caminho é pelo próprio TikTok Shop. 😊':'Que bom que topa a parceria! 😊'):'Confira primeiro se o modelo indicado no convite é o do seu aparelho. 😊')
   if(!ladder&&lead&&!/modelo|compativel|encaix/.test(fold(lead)))return
   reply=prefix+' Se ainda não fez o pedido, abra o convite '+item+' no TikTok Shop e toque em “Amostra grátis”, se a opção aparecer. A equipe analisa cada solicitação manualmente.'
-  zh=(leadZh||(ladder?'很高兴你愿意合作！':'很高兴你愿意合作！请先确认邀请中的型号和你的设备一致。'))+' 如果还没申请，可以打开 TikTok Shop 的'+subject+'邀请，看到“免费样品”入口后点击申请。每份申请由团队人工审核。'
+  zh=(leadZh||(ladder?(x.asks?'梯子可以在 TikTok Shop 里申请。':'很高兴你愿意合作！'):'请先确认邀请中的型号和你的设备一致。'))+' 如果还没申请，可以打开 TikTok Shop 的'+subject+'邀请，看到“免费样品”入口后点击申请。每份申请由团队人工审核。'
  }
  return {action:'reply',sampleStep:x.kind,step:renew?'引导过期重申':'引导免费申请',reason:renew?'平台已核当款过期，未发现新申请':'合作意愿明确，免费样品全部页未查到申请，首次说明入口',reply,zh}
 }
@@ -124,4 +125,8 @@ function stage(people,state,{lookup,stop=()=>false,now}={}){
  }
  return result
 }
-module.exports={proof,intent,action,guided,stage}
+function validated(p,q,planned,now=Date.now()){
+ const next=action(p,q,now)
+ return !!next&&planned?.sampleStep===next.sampleStep&&planned.reply===next.reply&&planned.step===next.step
+}
+module.exports={proof,intent,action,guided,stage,validated}

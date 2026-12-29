@@ -103,22 +103,37 @@ function run(scopeFile,outFile){
  const active=new Set(scope.gaps.length?P.build({names:scope.gaps}).people.filter(p=>p.samples.length).map(p=>p.n):[])
  const queue=pending(scope,active,done)
  if(!queue.length)return {checked:0,remaining:0,cached:Object.keys(done).length}
- const shop=c.read(f('local.json')).shop
  R.acquire(lock)
- let call,tab,owned='',checked=0
+ let checked=0
  try{
   assert(!sync.nearPatrol(),'patrol approaching')
-  const surface=sync.page()
-  call=(mode,n='',old='')=>{
-   assert(R.owns(lock),'lost lock')
-   return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+','+filtered.toString()+')')
-  }
+  lookupOwned(queue,()=>sync.nearPatrol(),row=>{done[row.n]=row;c.atomic(f(outFile),done);checked++})
+ }finally{R.release(lock)}
+ return {checked,remaining:queue.length-checked,cached:Object.keys(done).length}
+}
+// Foreground patrols already own the main lock. Operate on this shop's sample tab only.
+function lookupOwned(queue,stop,onRow){
+ const c=require('./inbox.cjs'),sync=require('./panel-sync.cjs'),R=require('./reliability.cjs'),lock=path.join(c.engine,'running')
+ assert(R.owns(lock),'missing patrol lock')
+ if(!queue.length||stop())return
+ const shop=c.read(path.join(c.engine,'local.json')).shop,surface=sync.page()
+ const call=(mode,n='',old='')=>{
+  assert(R.owns(lock),'lost lock')
+  return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+','+filtered.toString()+')')
+ }
+ search(queue,call,c.wait,stop,onRow)
+}
+function search(queue,call,wait,stop,onRow){
+ assert(new Set(queue).size===queue.length&&queue.every(n=>handle.test(n)),'invalid names')
+ if(!queue.length||stop())return
+ let tab,owned=''
+ try{
   const start=call('check')
   assert(start&&!start.busy&&!start.q&&!start.filtered,'filter or operator active')
   tab=start.tab
-  if(tab!=='全部'){assert(call('tab','全部'));c.wait(1300);settle(()=>call('check'),c.wait,'全部','')}
+  if(tab!=='全部'){assert(call('tab','全部'));wait(1300);settle(()=>call('check'),wait,'全部','')}
   for(const n of queue){
-   if(sync.nearPatrol())break
+   if(stop())break
    const pre=call('check')
    assert(pre?.tab==='全部'&&pre.q===owned&&!pre.busy&&!pre.filtered,'sample page changed')
    const old=owned;owned=n
@@ -126,26 +141,23 @@ function run(scopeFile,outFile){
     const s=call('check')
     if(s?.q!==n){owned=old;throw e}
    }
-   c.wait(2200)
+   wait(2200)
    let row
    for(let j=0;j<10&&!row;j++){
-    if(j)c.wait(1200)
+    if(j)wait(1200)
     try{row=resolve(n,call('read',n))}catch(e){if(e.message!=='sample-session-timeout')throw e}
    }
    assert(row,'search result unverified, resume at the first missing account')
-   done[n]=row;c.atomic(f(outFile),done);checked++
+   onRow(row)
   }
  }finally{
-  try{
-   if(tab&&R.owns(lock)){
-    const s=settle(()=>call('check'),c.wait,'全部',owned)
-    if(owned&&s.q===owned){assert(call('query','',owned));c.wait(1800);settle(()=>call('check'),c.wait,'全部','')}
-    if(tab!=='全部'){assert(call('tab',tab));c.wait(1000);settle(()=>call('check'),c.wait,tab,'')}
-   }
-  }finally{R.release(lock)}
+  if(tab){
+   const s=settle(()=>call('check'),wait,'全部',owned)
+   if(owned&&s.q===owned){assert(call('query','',owned));wait(1800);settle(()=>call('check'),wait,'全部','')}
+   if(tab!=='全部'){assert(call('tab',tab));wait(1000);settle(()=>call('check'),wait,tab,'')}
+  }
  }
- return {checked,remaining:queue.length-checked,cached:Object.keys(done).length}
 }
-module.exports={pending,resolve,run,filtered,settle}
+module.exports={pending,resolve,run,filtered,settle,search,lookupOwned}
 if(require.main===module)console.log(run(process.argv[2],process.argv[3]))
 

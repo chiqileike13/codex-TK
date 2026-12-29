@@ -11,6 +11,33 @@ function hydrate(d){
  vm.runInNewContext('('+source+')(data)',{data:d,Date:{parse:Date.parse,now:()=>now}})
  return d.people[0]
 }
+test('claim overlay shows verified evidence, respects deadlines and leaves an active fulfillment or unresolved claim alone',()=>{
+ const m=require('./panel-claims.cjs'),view=data(),p=view.people[0]
+ const status={...check,expiresAt:now+30000}
+ p.samples=[status]
+ p.tracks[0].official={summary:'GMV / 成交',rate:62}
+ const base={n,stages:[],samples:[],tracks:[],workflow:{stage:'等待回复'}}
+ const overlay=()=>({pendingAt,sampleLive:{claims:m.project(view,{[n]:status},now)},people:[structuredClone(base)]})
+ const earlier=overlay(),unmet=hydrate(overlay())
+ a.equal(unmet.tracks[0].official?.summary,'GMV / 成交')
+ a.ok(!unmet.workflow.eligible)
+ earlier.sampleLive.claims[0].sample.expiresAt=now
+ a.equal(hydrate(earlier).samples.length,0)
+ p.workflow={stage:'建议通过',type:'主管审批',eligible:true,sku:check.sku}
+ Object.assign(p.tracks[0],{recommended:true,routes:['账号达标'],checks:{当款待审核:true,实质双向交流:true,型号适配:true,'当款 Brief':true,具体拍法:true,无冲突或暂停:true}})
+ const candidate=hydrate(overlay())
+ a.ok(candidate.workflow.eligible&&candidate.tracks[0].recommended)
+ a.equal(candidate.workflow.stage,'建议通过')
+ a.equal(candidate.workflow.type,'主管审批')
+ a.equal(candidate.tracks[0].routes[0],'账号达标')
+ for(const change of [{life:'运输中'},{conflict:true}]){
+  const active=overlay()
+  Object.assign(active.people[0].workflow,change)
+  a.ok(!hydrate(active).workflow.eligible)
+ }
+ p.tracks[0].checks.具体拍法=false
+ a.ok(!hydrate(overlay()).workflow.eligible)
+})
 test('legacy browser view receives only the exact, verified status. It ignores stale or superseded records and missing IDs',()=>{
  const m=require('./panel-claims.cjs'),extra=m.project(data(),{[n]:check},now)
  a.equal(extra.length,1)

@@ -52,11 +52,9 @@ function run(force=false,scheduled=false){
  const dest=path.join(engine,'auto-progress.json'),lock=dest+'.lock'
  const stamp=f=>{const st=fs.statSync(f,{throwIfNoEntry:false});return st?[st.size,st.mtimeMs]:null}
  function signature(){
-  const inputs=['followup','approval-review','review','seen','panel-product-track','panel-detail-stats','panel-classified-covers','panel-sales-shots','panel-works','panel-metrics','panel-samples','panel-pending-verified','panel-stage-checks','panel-content','panel-ops','panel-sales','panel-advice','panel-review','panel-official-review','panel-top-three']
-  const deps=['next-action','progress-sweep','progress-evidence','product-track','creative-flow','official-policy','panel-data','workflow-view','creator-guide','review']
+  const inputs=['followup','approval-review','review','seen','panel-product-track','panel-detail-stats','panel-classified-covers','panel-sales-shots','panel-works','panel-metrics','panel-samples','panel-pending-verified','panel-claim-checks','panel-stage-checks','panel-content','panel-ops','panel-sales','panel-advice','panel-review','panel-official-review','panel-top-three']
+  const deps=['next-action','progress-sweep','progress-evidence','product-track','creative-flow','official-policy','panel-data','application-claim','workflow-view','creator-guide','review']
   const sample=P.data('samples'),fresh=P.data('pending-verified',null)
-  inputs.push('panel-claim-checks')
-  deps.push('application-claim')
   const pending=Date.parse(fresh?.at)>Date.parse(sample.pendingAt||sample.at)?fresh:sample
   const names=pendingNames(P.samples({stages:{待审核:pending.stages.待审核}}),pending.pendingAt||pending.at,P.data('claim-checks',{}))
   return guard.digest([inputs.map(x=>stamp(path.join(engine,x+'.json'))),deps.map(x=>stamp(path.join(__dirname,x+'.cjs'))),names.map(n=>[n,stamp(path.join(engine,'threads',n+'.json'))]),Math.floor(Date.now()/3600000)])

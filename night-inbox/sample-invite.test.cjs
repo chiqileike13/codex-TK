@@ -43,6 +43,23 @@ test('same episode cannot trigger another solicitation even if first message is 
  a.ok(!mod().intent(person(inb('Topo sim, mas estou sem acesso à conta'))))
  a.ok(!mod().intent(person(inb('Topo sim. Pode mandar no WhatsApp?'))))
 })
+test('new and expired inquiries use only current verification, question content and actor',()=>{
+ const A=mod(),p=person(inb('Como faço para solicitar uma amostra grátis?'))
+ const s=A.action(p,q,now)
+ a.equal(s.sampleStep,'first')
+ a.ok(A.validated(p,q,s,now))
+ a.ok(!A.validated(p,q,{...s,reply:'Pode pedir duas.'},now))
+ a.ok(!A.validated(p,q,s,now+21*60000))
+ a.ok(!A.validated({...p,samples:[{stage:'待审核'}]},q,s,now))
+ for(const t of ['Não posso gravar. Como faço para solicitar uma amostra grátis?', 'Achei a entrega cara, como faço para solicitar uma amostra grátis?','Amostra paga?', 'Como faço para receber o pagamento?','Já solicitei, como faço para receber?','Posso receber a amostra e vender depois?'])a.ok(!A.intent(person(inb(t))),t)
+ const p2=person(card,inb('O pedido expirou, posso solicitar outra amostra?')),r=A.action(p2,expired,now)
+ a.equal(r.sampleStep,'renew')
+ a.ok(A.validated(p2,expired,r,now))
+})
+test('unknown prior receipt is not permission to renew an expired order',()=>{
+ const p=person(card,inb('Expirou o tempo e não falaram nada'))
+ a.equal(mod().stage([p],{x:{handle:p.n,status:'pending'}},{lookup(){throw Error('must not search')}}).size,0)
+})
 test('a willing creator can apply without qualifying for recommendation, no prior question is repeated',()=>{
  const p=person(inb('Topo sim'))
  const x=mod().action(p,q,now)

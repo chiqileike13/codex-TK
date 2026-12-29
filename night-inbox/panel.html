@@ -470,7 +470,7 @@ let lists=[]
 
 /* The handoff contains only opaque local lookup keys. No calls to the shop. */
 const serials=new Map(),pageSize=60
-let filteredPeople=[],rowLimit=pageSize,handingOff=false,batchNames=[],directoryRule='',lastSyncDetail=''
+let filteredPeople=[],rowLimit=pageSize,handingOff=false,directoryRule='',lastSyncDetail=''
 const personAlias=p=>{
  if(!serials.has(p.n))serials.set(p.n,serials.size+1)
  return '达人 '+String(serials.get(p.n)).padStart(3,'0')
@@ -589,7 +589,7 @@ function syncState(){
  for(const [key,val] of Object.entries(d.sync||{})){
  if(observed[key]!==val.at&&(observed[key]||waitingFor===key)&&!d.job&&(!waitingFor||waitingFor===key)){
  if(val.stopped)toast(labels[key]+'已停止，保留已核实记录')
- else if(!val.ok&&waitingFor===key)toast(labels[key]+'同步未完成，'+(val.reason||'保留已核实记录，下一次只补缺项'))
+ else if(!val.ok&&waitingFor===key)toast(labels[key]+'同步未完成，请展开同步数据查看详情')
  else if(waitingFor===key)toast(key==='messages'&&d.inbox?.partial?'已同步可见名单，仍差 '+d.inbox.missing+' 位待核':labels[key]+'已同步')
  if(waitingFor===key)waitingFor=''
  }

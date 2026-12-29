@@ -1,0 +1,26 @@
+'use strict'
+const {test}=require('node:test'),a=require('node:assert/strict')
+const n='example.one',mod=()=>require('./sample-lookup.cjs')
+const empty={n,q:n,tab:'全部',loaded:true,candidates:[],empty:true,busy:false,filtered:false,error:false}
+test('new search needs a completed loading cycle and explicit empty state, not an empty DOM',()=>{
+ a.equal(mod().resolve(n,empty).hit,false)
+ for(const change of [{q:'other'},{tab:'待审核'},{loaded:false},{busy:true},{empty:false},{error:true},{filtered:true},{candidates:['example.one2']},{candidates:null}])
+  a.equal(mod().resolve(n,{...empty,...change}),undefined)
+})
+test('fuzzy matches cannot transfer a status or applicant',()=>{
+ const x={...empty,empty:false,candidates:['test.example',n],details:'Escada\n已过期\n价格： X',title:'Escada'}
+ a.equal(mod().resolve(n,x).stage,'已过期')
+ a.ok(!mod().resolve(n,{...x,candidates:[n,n]}))
+ a.ok(!mod().resolve(n,{...x,candidates:['example.two']}))
+ a.ok(!mod().resolve(n,{...x,candidates:[n],details:''}))
+ a.ok(!mod().resolve(n,{...x,details:'Escada\n已取消'}).stage.includes('过期'))
+})
+test('resume from the same sample snapshot, skip completed lookups and current applicants',()=>{
+ const names=[n,'second','third'],scope=[{n,group:'未匹配申请'},{n:'second',group:'未匹配申请'},{n:'third',group:'未匹配申请'}]
+ const base={gaps:names,groups:scope}
+ a.deepEqual(mod().pending(base,new Set(['third']),{[n]:{n,hit:false,loaded:true,empty:true,candidates:0,tab:'全部',at:new Date().toISOString()}}),['second'])
+ a.throws(()=>mod().pending({...base,gaps:[n,n]},new Set(),{}))
+ a.throws(()=>mod().pending({...base,gaps:[n,'outsider']},new Set(),{}))
+ a.deepEqual(mod().pending({...base,gaps:[]},new Set(),{}),[])
+})
+

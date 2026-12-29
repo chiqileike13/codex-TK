@@ -1,6 +1,15 @@
 'use strict'
 const test=require('node:test'),a=require('node:assert/strict')
 const route=require('./routing.cjs')
+test('a direct creator link must be cleared before a different account is searched',()=>{
+ const current={visible:true,br:true,shop:'100',url:'/affiliate/im',cid:'12345678901234567',draft:'',query:''}
+ const href=route.listEntry(current,'100')
+ a.equal(href,'https://seller-br.tiktok.com/affiliate/im?shop_id=100&shop_region=BR')
+ a.equal(route.listEntry({...current,cid:null},'100'),null)
+ for(const d of [{visible:false},{query:'something'},{draft:'typed'},{br:false},{shop:'101'},{url:'/affiliate/creator'}]){
+  a.throws(()=>route.listEntry({...current,...d},'100'))
+ }
+})
 const run=(x={})=>{
  let count=0
  const card=name=>({querySelector:()=>({innerText:name,closest:()=>null,click:()=>{count++}})})

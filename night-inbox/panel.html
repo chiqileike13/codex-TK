@@ -964,6 +964,7 @@ function show(n){const p=d.people.find(p=>p.n===n);if(!p)return;active=n;$('list
  '<details class="fold"><summary>合作进度与审核</summary>'+trackCard(p)+'</details>'+
  '<details class="fold"><summary>达人数据与橱窗</summary><div class="shelfLine" data-source="shelf" tabindex="0" role="button">商品橱窗　'+esc(shelfText(p))+'</div>'+creatorStats(p)+'<details><summary>达人详情数据</summary>'+officialCard(p)+'</details><details><summary>视频&amp;销量</summary>'+link(p.profile.url||'','已交作品')+link(p.profile.referenceUrl||'','同类参考作品')+worksCard(p)+'</details></details>'+
  '<details class="fold"><summary>本店履约</summary>'+(trackingCard(p)||(p.topVideos||p.topQueued?'':examples(p))||'<p>暂无本店履约记录。</p>')+'</details>'
+ lastTracks=trackCard(p);lastWorkflow=reviewFocus(p)
  $('topHost').dataset.at=p.topVideos?.at||''
  $('topHost').addEventListener('toggle',e=>{if(e.target.classList.contains('topVideos')&&!e.target.open)e.target.querySelectorAll('video').forEach(v=>v.pause())},true)
 
@@ -1070,7 +1071,31 @@ function refresh(){
  refreshJob=(async()=>{try{do{needRefresh=false;await readPanel()}while(needRefresh)}finally{refreshJob=null}})()
  return refreshJob
 }
-async function readPanel(){try{let r=await fetch(location.pathname==='/offline'?'/local-data':'/data');if(!r.ok)throw Error();d=await r.json();render();if(autoReview&&location.hash==='#official-review'){autoReview=false;openReviewBoard()}if($('awaitStats'))$('fstats').click();if(firstOpen&&location.hash==='#five-review'&&fiveList().length)show(fiveList()[0].n);if(firstOpen&&location.hash==='#checked')reviewList('逐款复核');if(firstOpen&&location.hash==='#recommended')reviewList('建议通过');if(firstOpen&&location.hash==='#manual-review')reviewList();if(firstOpen&&location.hash==='#creative-review')reviewSheet();if(firstOpen&&location.hash==='#inbox-review')reviewList('未回复复核');if(firstOpen&&location.hash==='#batch-followup')reviewList('历史批次回执');firstOpen=false;if($('drawer').open&&active){const p=d.people.find(x=>x.n===active);const focus=$('detail').querySelector('.workflow');if(focus&&p?.fiveReview?.stale&&!focus.dataset.stale){focus.outerHTML=reviewFocus(p);$('detail').querySelector('.workflow').dataset.stale='1'}const host=$('topHost');if(p&&host&&host.dataset.at!==(p.topVideos?.at||'')&&!host.querySelector('video[src]')?.currentTime&&!Array.from(host.querySelectorAll('video')).some(v=>!v.paused)){const folded=host.querySelector('details')?.open===false;host.innerHTML=topVideos(p);if(folded&&host.querySelector('details'))host.querySelector('details').open=false;host.dataset.at=p.topVideos?.at||''}if(p&&$('casePrompt')&&$('casePrompt').firstElementChild?.dataset.id!==p.question?.id)$('casePrompt').innerHTML=choiceCard(p);if($('talk')?.open&&p?.thread&&$('thread')?.dataset.at!==p.thread.at){drawThread(p);const box=$('detail').querySelector('.reviewBox');if(box)box.outerHTML=reviewBox(p)}}}catch{$('state').textContent='连接中断 · 请启动本机服务'}}
+function refreshActive(p){
+ const detail=$('detail'),w=detail.querySelector('.workflow')
+ if(!w)return
+ // 只替换有变化的字段，避免打断正在播放的视频、展开的聊天和审批核对。
+ const numberField=(key,v)=>{
+  const el=detail.querySelector('.focusNums [data-source="'+key+'"] b')
+  if(el&&el.textContent!==fmt(v))el.textContent=fmt(v)
+ }
+ numberField('fans',p.fans);numberField('avg',p.avg)
+ const rate=detail.querySelector('.focusNums [data-source="rate"]'),tag=rateTag(p)
+ if(rate&&rate.innerHTML!==tag)rate.innerHTML=tag
+ const summary=reviewFocus(p)
+ if(summary!==lastWorkflow){lastWorkflow=summary;w.outerHTML=summary}
+ const sku=detail.querySelector('.fold'),current=trackCard(p)
+ if(sku&&current!==lastTracks){
+  lastTracks=current
+  const heading=sku.querySelector('summary')
+  sku.replaceChildren(heading);sku.insertAdjacentHTML('beforeend',current)
+ }
+ const talk=$('talk')?.querySelector('summary')
+ const label='沟通记录'+(p.thread?.rows?.length?' · '+p.thread.rows.length:'')+(p.inboxPreview?' · 未回复':'')
+ if(talk&&talk.textContent!==label)talk.textContent=label
+}
+let lastTracks='',lastWorkflow=''
+async function readPanel(){try{let r=await fetch(location.pathname==='/offline'?'/local-data':'/data');if(!r.ok)throw Error();d=await r.json();render();if(autoReview&&location.hash==='#official-review'){autoReview=false;openReviewBoard()}if($('awaitStats'))$('fstats').click();if(firstOpen&&location.hash==='#five-review'&&fiveList().length)show(fiveList()[0].n);if(firstOpen&&location.hash==='#checked')reviewList('逐款复核');if(firstOpen&&location.hash==='#recommended')reviewList('建议通过');if(firstOpen&&location.hash==='#manual-review')reviewList();if(firstOpen&&location.hash==='#creative-review')reviewSheet();if(firstOpen&&location.hash==='#inbox-review')reviewList('未回复复核');if(firstOpen&&location.hash==='#batch-followup')reviewList('历史批次回执');firstOpen=false;if($('drawer').open&&active){const p=personIndex.get(active);if(p)refreshActive(p);const host=$('topHost');if(p&&host&&host.dataset.at!==(p.topVideos?.at||'')&&!host.querySelector('video[src]')?.currentTime&&!Array.from(host.querySelectorAll('video')).some(v=>!v.paused)){const folded=host.querySelector('details')?.open===false;host.innerHTML=topVideos(p);if(folded&&host.querySelector('details'))host.querySelector('details').open=false;host.dataset.at=p.topVideos?.at||''}if(p&&$('casePrompt')&&$('casePrompt').firstElementChild?.dataset.id!==p.question?.id)$('casePrompt').innerHTML=choiceCard(p);if($('talk')?.open&&p?.thread&&$('thread')?.dataset.at!==p.thread.at){drawThread(p);const box=$('detail').querySelector('.reviewBox');if(box)box.outerHTML=reviewBox(p)}}}catch{$('state').textContent='连接中断 · 请启动本机服务'}}
 $('drawer').addEventListener('click',e=>{if(e.target!==$('drawer'))return;let r=$('drawer').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('drawer').close()})
 document.onclick=async e=>{
  const opt=e.target.closest('[data-answer]')

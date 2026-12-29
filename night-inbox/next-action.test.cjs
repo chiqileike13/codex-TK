@@ -30,6 +30,26 @@ test('checked detail allows only missing evidence, no asking twice',()=>{
  p.thread.rows.unshift(inc('https://vt.tiktok.com/xxx/'));a.ok(!mod().plan(p,{now})?.reply?.includes('?'))
  p.creatorDetail.n='another';a.ok(!mod().plan(p,{now}))
 })
+test('three long official URLs keep the missing evidence question and the supervisor context',()=>{
+ const p=fixture(),name='test.abcdefghijklmn'
+ p.n=p.creatorDetail.n=name
+ p.creatorDetail.cooperation.预计发布率='90%'
+ p.creatorDetail.videos.forEach((v,i)=>{
+  v.url=v.url.replace('@'+n+'/', '@'+name+'/')
+  v.checkedType={n:name,pt:i===2?'máquina de solda':'iscas em bolas'}
+  v.plays=30500-i
+  v.likeCount=i?80:112
+ })
+ const x=mod().plan(p,{now})
+ a.equal(x.step,'询问同类经历')
+ a.match(x.reply,/supervisão/i)
+ a.match(x.reply,/escadas.*\?$/)
+ a.ok(x.reply.length<=390&&mod().safe(x.reply,p,x,valid))
+ for(const v of p.creatorDetail.videos)a.ok(x.reply.includes(v.url))
+ a.equal(x.finishFeedback,false)
+ p.thread.rows.push(out(x.reply),inc('Ok'))
+ a.ok(!mod().plan(p,{now})?.reply?.includes('?'))
+})
 test('48h cycle requires confirmed question, complete history and no newer reply',()=>{
  const p=fixture({'具体拍法':false}),q='Como você quer mostrar a escada no vídeo?'
  p.thread.rows.push(out(q));p.workflow={waiting:true,due:true}

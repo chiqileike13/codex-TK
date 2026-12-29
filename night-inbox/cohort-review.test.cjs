@@ -1,4 +1,15 @@
 'use strict'
+require('node:test').test('later verified response keeps its original cohort, but expires on a new message or unrelated application',()=>{
+ const a=require('node:assert/strict'),C=require('./cohort-review.cjs'),n='creator.test',at='2026-01-05T07:15:00Z'
+ const original={n,group:'未匹配申请',audit:{contact:'first',contactAt:'2026-01-05T07:00:00Z'},receipts:1}
+ const record={at,handle:n,status:'sent',receipt:'r',pt:'Verificado.',direction:'已按最新反馈核实'}
+ const ledger={r:{handle:n,status:'sent',reply:record.pt}},rows=[{side:'in',body:'Mensagem'},{side:'out',body:record.pt}]
+ const p={n,thread:{at,full:true,rows},samples:[],tracks:[],workflow:{stage:'等待回复'}}
+ const out=C.afterContact(original,p,record,ledger)
+ a.equal(out.group,original.group);a.equal(out.memo,record.direction);a.equal(out.audit.respondedAt,at)
+ for(const change of [{handle:'other'},{at:original.audit.contactAt},{pt:'wrong'},{receipt:'old'}])a.ok(!C.afterContact(original,p,{...record,...change},ledger))
+ rows.push({side:'in',body:'new'});a.ok(!C.afterContact(original,p,record,ledger))
+})
 require('node:test').test('a new message invalidates the next step and lookup, not the separately proven past receipt',()=>{
  const assert=require('node:assert/strict'),m=require('./cohort-review.cjs'),n='fixture'
  const at='2026-01-01T00:00:00Z',audit={at,status:'已发送'},e={at,status:'sent',handle:n,receipt:'ok',pt:'Teste'},state={ok:{reply:e.pt,handle:n,status:'sent'}}

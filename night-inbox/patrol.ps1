@@ -1,12 +1,12 @@
 param([string]$Node,[ValidateSet('Install','Dry','ReviewOnly','CheckRules')][string]$Mode='Dry')
 $ErrorActionPreference='Stop'
 # Verify shared read/recovery and dispatch modules before taking the patrol lock.
-foreach ($module in 'incremental.cjs','patrol-continuity.cjs','im-start.cjs','offline-stage.cjs','manual.cjs','reliability.cjs','review.cjs','creator-policy-24.cjs','workflow-view.cjs','inbox-ack.cjs','progress-sweep.cjs','progress-evidence.cjs','product-track.cjs','next-action.cjs','local-first.cjs','official-policy.cjs','creator-guide.cjs','sample-invite.cjs','sample-lookup.cjs','selected-follow.cjs') {
+foreach ($module in 'incremental.cjs','patrol-continuity.cjs','im-start.cjs','offline-stage.cjs','manual.cjs','reliability.cjs','review.cjs','creator-policy-24.cjs','workflow-view.cjs','inbox-ack.cjs','progress-sweep.cjs','progress-evidence.cjs','product-track.cjs','next-action.cjs','local-first.cjs','official-policy.cjs','creator-guide.cjs','application-claim.cjs','pending-list.cjs','sample-invite.cjs','sample-lookup.cjs','selected-follow.cjs') {
  if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $module) -PathType Leaf)) { throw "Missing $module" }
 }
 # Local diagnostics only. Never open the shop or create a patrol checkpoint.
 if($Mode -eq 'CheckRules'){
- $tests=@('creator-policy-24','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','sample-invite','sample-lookup','selected-follow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
+ $tests=@('creator-policy-24','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','application-claim','pending-list','sample-invite','sample-lookup','selected-follow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
  & $Node --test --test-concurrency=2 @tests
  exit $LASTEXITCODE
 }

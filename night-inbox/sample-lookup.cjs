@@ -17,7 +17,12 @@ function resolve(n,x){
   try{
    // Same ID, product, status and group verification as the pending-list reader.
    const sample=require('./pending-list.cjs').verifyGroup(x.group,1).items[0]
-   if(sample.title===title)Object.assign(row,{application:sample.id,pid:sample.pid,skuId:sample.skuId})
+   if(sample.title===title){
+    Object.assign(row,{application:sample.id,pid:sample.pid,skuId:sample.skuId})
+    // Use the same millisecond field as the full pending list. Never parse a rounded day label.
+    const ms=sample.remaining,end=Date.parse(row.at)+Number(ms)
+    if(['string','number'].includes(typeof ms)&&/^\d+$/.test(String(ms))&&Number.isSafeInteger(end))row.expiresAt=end
+   }
   }catch{ /* A title alone cannot prove an application identifier. */ }
  }
  return row

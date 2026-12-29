@@ -27,11 +27,14 @@ function match(p,q,catalog,now=Date.now()){
  if(!id(pid)||!guides.key(sku)||q.pid!=null&&q.pid!==pid)return
  const all=[q.pid,q.skuId,q.application]
  if(all.some(x=>x!=null)&&!all.every(id))return
- return {n:p.n,at:q.at,stage:q.stage,sku,pid,title,skuId:q.skuId,application:q.application,source:'按账号核实 · 免费样品全部页'}
+ if(q.expiresAt!=null&&(!Number.isSafeInteger(q.expiresAt)||q.expiresAt<=now||!all.every(id)))return
+ return {n:p.n,at:q.at,stage:q.stage,sku,pid,title,skuId:q.skuId,application:q.application,source:'按账号核实 · 免费样品全部页',
+  ...(q.expiresAt!=null?{expiresAt:q.expiresAt}:{})}
 }
 function visible(record,snapshotAt,other,now=Date.now()){
  if(!record||record.stage!=='待审核'||!record.n||!record.title||!guides.key(record.sku)||![record.pid,record.skuId,record.application].every(id)||
    !(Date.parse(record.at)>Date.parse(snapshotAt))||!current(record.at,now,24*3600000)||
+   record.expiresAt!=null&&(!Number.isSafeInteger(record.expiresAt)||record.expiresAt<=now)||
    other.some(x=>x.n===record.n&&(x.application===record.application||x.pid===record.pid||x.title===record.title)))return
  return {...record}
 }

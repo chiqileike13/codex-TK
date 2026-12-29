@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本批复核 · ANBIUX</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:#16313b;font:14px/1.6 "Microsoft YaHei UI",system-ui,sans-serif}main,.bar{width:min(1140px,94%);margin:auto}header{background:#102e38;color:white}.bar,.top,summary,.strip,.metric,.cap{display:flex;align-items:center;gap:12px}.bar{height:52px}.bar b{letter-spacing:2.5px}.bar a{color:#d3eeeb;margin-left:auto}.top{justify-content:space-between;margin:27px 0 19px;flex-wrap:wrap}h1{font-size:26px;letter-spacing:-.7px;line-height:1.4;margin:0 0 4px}small,.soft{font-size:12px;color:#526c79}button,input{font:inherit;color:inherit}button,a,summary{cursor:pointer}a{color:#006c65;text-decoration:none}button{background:none;border:0;padding:0;text-align:left}button:hover,a:hover{color:#08726b}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #0fa595;outline-offset:2px}#filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:9px}#filters button{padding:13px 16px;border:1px solid #dfe8ea;border-radius:12px;background:white;transition:background .18s,transform .18s}#filters button:hover{transform:translateY(-2px)}#filters b{font:600 25px/1.4 system-ui;display:block}#filters button[aria-pressed=true]{background:#086a62;color:white;border-color:#086a62}input{background:white;border:1px solid #cddcdf;padding:9px 13px;border-radius:9px;width:280px;max-width:100%}.strip{justify-content:space-between;margin:19px 0 9px;flex-wrap:wrap}.table{border:1px solid #dce6eb;background:white;border-radius:14px;overflow:hidden;margin-bottom:40px}.cap,summary{display:grid;grid-template-columns: minmax(180px,1.1fr) 112px minmax(160px,1.9fr) minmax(128px,1fr) 14px;padding:15px 21px;list-style:none;overflow-wrap:anywhere}summary::-webkit-details-marker{display:none}.cap{color:#527080;background:#edf3f5;font-size:12px;padding-block:10px}details+details{border-top:1px solid #e5edf1}details[open] summary,summary:hover{background:#f6fbfa}summary b{font-size:14px}summary i{font-style:normal;font-size:18px;transition:transform .18s}details[open] summary i{transform:rotate(90deg)}.tag,.chip{display:inline-block;width:max-content;max-width:100%;background:#eaf1f6;color:#345165;padding:3px 9px;border-radius:6px;font-size:12px}.pass{background:#e3f4ef;color:#086a56}.warn{background:#fff0dd;color:#904a08}.inner{padding:3px 22px 18px;background:#f6fbfa}.metric{flex-wrap:wrap;gap:10px 22px;padding:8px 0}.metric b{margin-left:6px}.product{padding:12px 0 4px;border-top:1px solid #dce9e9;margin-top:8px}.src{border-bottom:1px dotted #91a9ac}.chip{margin:5px 5px 3px 0}.work{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.next{font-size:13px;color:#006a61}#pop{position:fixed;max-width:min(336px,92vw);background:#112f3b;color:white;padding:12px 15px;box-shadow:0 6px 30px #102e3826;border-radius:10px;z-index:9;font-size:13px;overflow-wrap:anywhere;pointer-events:none}#empty{padding:38px;text-align:center}strong{font-weight:600}.brand{color:#80dfc5}.link{margin-left:auto}#stamp{max-width:100%}
+@media(max-width:850px){.cap{display:none}summary{grid-template-columns:1fr auto 12px;gap:7px 10px;padding:14px}.fact{grid-column:1/3}.next{grid-column:1/3}summary i{grid-column:3;grid-row:1/4}#filters{grid-template-columns:repeat(3,1fr)}#filters button{padding:8px;font-size:13px}.inner{padding:4px 14px 16px}h1{font-size:23px}.top{margin:18px 0 12px}.strip{margin-top:12px}input{width:100%}.bar{height:44px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><div class="bar"><b><span class="brand">●</span> ANBIUX</b><span>巴西站</span><a id="back" href="/offline">返回工作台 ↗</a></div></header>
+<main><div class="top"><div><h1>回复后复核</h1><div id="sub" class="soft"></div></div><button id="stamp" class="src soft"></button></div>
+<nav id="filters" aria-label="按进度筛选"></nav>
+<div class="strip"><input id="q" type="search" placeholder="搜索账号、商品或缺项" aria-label="搜索账号、商品或缺项"><small id="count" aria-live="polite"></small></div>
+<div class="table"><div class="cap"><span>达人</span><span>进度</span><span>已核实情况</span><span>下一步</span></div><div id="list"></div></div></main>
+<div id="pop" role="tooltip" hidden></div>
+<script id="payload" type="application/json">/*REVIEW_DATA*/</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),d=JSON.parse($('payload').textContent),local=location.protocol==='file:'
+const h=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const date=x=>x?new Date(x).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'时间待核'
+const btn=(text,s,cls='')=>'<button type="button" class="src '+cls+'" data-tip="'+h(s)+'" aria-label="'+h(text+'，'+s)+'">'+h(text)+'</button>'
+const labels=['申请','交流','型号','Brief','拍法','无冲突'],types=['全部','建议通过','待补证据','待补流程','履约复盘','未匹配申请','当款结束','规则冲突'].filter(t=>t==='全部'||t==='建议通过'||d.summary.counts[t])
+const motion=el=>{if(el.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{opacity:.4,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:190,easing:'ease-out'})}
+if(local)$('back').hidden=true
+$('sub').textContent=d.rows.length+' 位达人 · '+d.summary.sent+' 条回执 · '+d.summary.applications+' 份待审申请 · 只读'
+$('stamp').textContent='复核于 '+date(d.at)
+$('stamp').dataset.tip='北京时间。回执窗口 '+date(d.begin)+' 至 '+date(d.end)+'。待审核清单 '+date(d.pendingAt)+'，履约清单 '+date(d.activeAt)+'。'
+let filter='全部',pin=null,target=null,timer
+const count=t=>t==='全部'?d.rows.length:d.summary.counts[t]||0
+$('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+t+'<b>'+count(t)+'</b></button>').join('')
+function detail(p){
+ const sample='平台申请 · '+date(d.pendingAt),chat='已回读会话 · '+date(p.threadAt)
+ const official='联盟详情 · '+date(p.detailAt)
+ const num=x=>typeof x==='number'?x.toLocaleString('zh-CN'):x??'待核'
+ let s='<div class="metric">'+btn('粉丝 '+num(p.fans),p.detailAt?official:'平台达人或申请资料')+btn('带货均播 '+num(p.avg),p.avg==null?'没有可核实带货均播，不用普通播放量替代':official)+btn('预计发布率 '+(p.rate==null?'待核':p.rate+'%'),p.rate==null?'缺少该项，不按零处理':official,p.rate!=null&&p.rate<30?'chip warn':'')+btn('会话依据',chat+' · '+p.receipts+' 条回执'+(p.sourceAt?.length?' · 相关消息序号 '+p.sourceAt.join('、'):'')+(p.latest?' · 有后续来信':''))+
+ (local?'':'<a class="link" href="/offline#creator='+encodeURIComponent(p.n)+'">查看达人 ↗</a>')+'</div>'
+ for(const t of p.sku){
+  const source=sample+(t.application?' · 申请 '+t.application:'')
+  s+='<div class="product"><div class="work"><strong>'+btn(t.sku,source)+'</strong><span class="soft">'+h(t.ready?t.routes.join(' / '):'缺 '+t.missing.join('、'))+'</span></div><div>'+
+  labels.map((k,i)=>btn((t.flags[i]?'✓ ':'○ ')+k,i===0?source:i===5?'依据当前会话及当款暂停记录':t.turns[i]?.length?chat+' · 第 '+[...new Set(t.turns[i])].join('、')+' 条':t.flags[i]?'当款已核资料 · '+t.sku:'尚未核实 · '+t.sku,'chip '+(t.flags[i]?'pass':'warn'))).join('')+
+  btn(t.routes.length?t.routes.join(' / '):'能力待核',t.official||'按账号、同类本人作品、同类成交或官方五项核对。缺失指标不按零处理。','chip')+'</div></div>'
+ }
+ for(const [sku,stage] of p.active)s+='<div class="product">'+btn((sku||'商品待核')+' · '+stage,'平台履约清单 · '+date(d.activeAt))+'</div>'
+ if(!p.active.length&&!p.sku.length)s+='<div class="product">'+btn('待审及履约清单未匹配',sample+' · 未匹配不能推断未申请、拒绝或已过期')+'</div>'
+ return s
+}
+function draw(){
+ hide();const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
+ const rows=d.rows.filter(p=>(filter==='全部'||p.group===filter)&&[p.n,p.group,p.product,p.memo,p.next,...p.sku.flatMap(t=>[t.sku,...t.missing])].join(' ').toLowerCase().includes(q)).sort((a,b)=>types.indexOf(a.group)-types.indexOf(b.group))
+ for(const el of $('filters').children)el.setAttribute('aria-pressed',String(el.dataset.filter===filter))
+ $('count').textContent=rows.length+' 人 · 按账号去重，展开逐款核对'
+ $('list').innerHTML=rows.map(p=>'<details><summary><b>@'+h(p.n)+'</b><span class="tag '+(p.group==='建议通过'?'pass':/待补|冲突/.test(p.group)?'warn':'')+'">'+h(p.group)+'</span><span class="fact">'+h(p.memo||p.sku.map(t=>t.sku).join('、')||p.product||'资料待核')+'</span><span class="next">'+h(p.next)+'</span><i>›</i></summary><div class="inner">'+detail(p)+'</div></details>').join('')||'<div id="empty">此筛选下暂无达人</div>'
+ motion($('list'))
+}
+function hide(){clearTimeout(timer);$('pop').hidden=true;pin=null;target=null}
+function show(b){
+ const pop=$('pop');target=b;pop.textContent=b.dataset.tip;pop.hidden=false
+ const r=b.getBoundingClientRect()
+ pop.style.left=Math.max(10,Math.min(r.left,innerWidth-pop.offsetWidth-10))+'px'
+ pop.style.top=Math.max(8,r.bottom+pop.offsetHeight+10<innerHeight?r.bottom+6:r.top-pop.offsetHeight-6)+'px'
+}
+document.addEventListener('pointerover',e=>{const b=e.target.closest('[data-tip]');if(!pin&&b&&e.pointerType!=='touch'){clearTimeout(timer);timer=setTimeout(()=>show(b),280)}})
+document.addEventListener('pointerout',e=>{if(!pin&&e.target.closest('[data-tip]'))hide()})
+document.addEventListener('focusin',e=>{if(e.target.dataset.tip&&!pin&&e.target.matches(':focus-visible'))show(e.target)})
+document.addEventListener('focusout',hide)
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;draw()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
+document.addEventListener('toggle',e=>{if(e.target.matches('details[open]'))motion(e.target.lastElementChild)},true)
+addEventListener('resize',hide);addEventListener('scroll',hide,{passive:true})
+$('q').oninput=draw;draw()
+</script></html>

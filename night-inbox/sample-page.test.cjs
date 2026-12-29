@@ -1,6 +1,14 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
 const {preferFifty}=require('./panel-sync.cjs')
+test('only reuse a verified recent list for separate fulfillment collection when counts still agree',()=>{
+ const {currentPending}=require('./panel-sync.cjs')
+ const d={at:new Date(1000).toISOString(),stages:{待审核:[[],[]]},counts:['待审核\n1'],pendingRecords:[{n:'a',items:[{id:'123'}]}]}
+ assert.equal(currentPending(d,d.counts,1000),true)
+ assert.equal(currentPending(d,['待审核\n2'],1000),false)
+ assert.equal(currentPending(d,d.counts,901000),false)
+ assert.equal(currentPending({...d,pendingRecords:[]},d.counts,1000),false)
+})
 test('incomplete middle pages and a short total trigger bounded rechecks without merging different snapshots',()=>{
  const {inspectIndex}=require('./panel-sync.cjs')
  const a={size:2,groups:[{n:'a',items:[{id:'1'},{id:'2'}]},{n:'b',items:[{id:'3'}]}]}

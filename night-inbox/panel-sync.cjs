@@ -185,6 +185,22 @@ function preferFifty(get,select,pause=wait){
  }
  throw Error('未确认每页50条，保留上次完整明细')
 }
+function inspectIndex(pages,expected){
+ const checkPages=new Set(),seen=new Map()
+ let total=0
+ for(const [i,{groups,size}] of pages.entries()){
+  if(size&&i<pages.length-1&&groups.length<size)checkPages.add(i+1)
+  for(const g of groups){
+   total+=g.items.length
+   for(const key of ['n:'+g.n,...g.items.map(x=>'id:'+x.id)]){
+    if(seen.has(key)){checkPages.add(seen.get(key));checkPages.add(i+1)}
+    seen.set(key,i+1)
+   }
+  }
+ }
+ if(total!==expected)checkPages.add(pages.length)
+ return [...checkPages].sort((a,b)=>a-b)
+}
 function sync(){
  yieldToPatrol()
  const {sample:execute}=page()
@@ -209,6 +225,7 @@ function sync(){
  preferFifty(get,size=>choose('^[0-9]+/页$',size+'/页'))
  if(+get().page!==1){s('Array.from(document.querySelectorAll(".core-pagination-item")).find(x=>x.offsetWidth&&x.innerText==="1")?.click();true');wait(3000)}
   let out=[],reused=new Set(),records=[],indexed
+  const pages=[]
   for(let i=1;i<50;i++){
    yieldToPatrol()
    require('./panel-control.cjs').step(stage+' · 第 '+i+' 页',['待审核','待发货','已发货','处理中','已完成'].indexOf(stage),5)
@@ -222,6 +239,7 @@ function sync(){
      const groups=v.rows.filter(row=>row.length>4)
      check(groups.length===v.groups?.length,'样品列表行数变化')
      const pageRecords=groups.map((row,k)=>pending.decode(row,v.groups[k]))
+     pages.push({groups:pageRecords,size:v.size,rows:groups})
      records.push(...pageRecords)
      v.rows=groups.flatMap((row,k)=>[row,[pending.legacy(pageRecords[k].items)]])
     }else v.rows=grouped(s,v,stage,i,reused)
@@ -233,6 +251,31 @@ function sync(){
    wait(2100)
   }
   if(stage==='待审核'){
+    if(indexed){
+     const count=Number(data.counts.find(x=>x.startsWith(stage+'\n')).split('\n')[1])
+     const retry=inspectIndex(pages,count)
+     // Replace a whole suspect page, never splice individual applicants across snapshots.
+     for(const number of retry.slice(0,3)){
+      yieldToPatrol()
+      require('./panel-control.cjs').step('复核申请 · 第 '+number+' 页',0,5)
+      const current=get()
+      check(!current.busy&&!current.query&&current.tabs.includes(stage+'\n'+count),'申请分页有变化，页签已变化')
+      if(+current.page!==number){
+       const jumped=s('(()=>{const x=Array.from(document.querySelectorAll(".core-pagination-item")).find(x=>x.offsetWidth&&x.innerText.trim()==="'+number+'");if(!x)return false;x.click();return true})()')
+       if(!jumped)continue
+      }
+      wait(1800)
+      const again=get(true),rows=again.rows.filter(x=>x.length>4)
+      if(+again.page!==number||again.busy||again.query||!again.tabs.includes(stage+'\n'+count)||!rows.length||rows.length!==again.groups?.length||again.next!==(number<pages.length))continue
+      const groups=rows.map((r,k)=>pending.decode(r,again.groups[k]))
+      pages[number-1]={groups,rows,size:again.size}
+      console.log(stage,'复核第'+number+'页',groups.length)
+     }
+     if(retry.length){
+      records=pages.flatMap(x=>x.groups)
+      out=pages.flatMap(x=>x.rows.flatMap((r,i)=>[r,[pending.legacy(x.groups[i].items)]]))
+     }
+    }
     let byName=new Map()
     function merge(arr,allow){
      for(let i=0;i<arr.length;i+=2){
@@ -345,7 +388,7 @@ function stableSync(run=sync,reopen=reopenSamples){
   return retryIndex(run)
  }
 }
-module.exports={snapshot,page,file,sync,preferFifty,stableSync,reopenSamples,groupPage,grouped,nearPatrol,resumePage,resumeRows,canResume}
+module.exports={snapshot,page,file,sync,preferFifty,stableSync,reopenSamples,groupPage,grouped,nearPatrol,resumePage,resumeRows,canResume,inspectIndex}
 if(require.main===module){
  const lock=path.join(engine,'running'),guard=require('./reliability.cjs')
  yieldToPatrol()

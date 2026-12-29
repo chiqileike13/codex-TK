@@ -218,6 +218,10 @@ dialog::backdrop{background:#102a4161;backdrop-filter:blur(2px)}
 #drawer .personRow:after{content:"›";margin-left:auto;color:#719199;font-size:22px}
 #drawer .personRow small{margin-top:2px}
 #drawer #detail h2{font-size:21px;gap:12px;margin:17px 0 14px;justify-content:space-between}
+#drawer #detail h2 .sourceValue{font-size:12px;font-weight:500;color:var(--quiet)}
+#rows .sourceValue{text-decoration-color:transparent}
+#rows tr:hover .sourceValue,#rows .sourceValue:focus-visible{text-decoration-color:#82aba6}
+#drawer .clipGrid article>a{font-size:12px}
 #drawer .personTitle{margin-top:22px;gap:12px}#drawer .personTitle .ava{width:50px;height:50px}
 #drawer .personTags{gap:6px}
 #detail .focusNums{margin:14px 0 18px;gap:18px}
@@ -547,7 +551,7 @@ function sourceText(el){
    case 'shelf':body='橱窗通知与会话记录'+when(p.thread?.at)+'\n历史添加不代表仍在架。没有记录也不代表未添加。';break
    case 'video':{
     const v=p.topVideos?.videos?.find(v=>String(v.commerceRank)===el.dataset.rank)
-    body=['联盟详情 · 电商视频榜'+when(p.topVideos?.at),v?.title,v?.date,v?.id?'视频 ID '+v.id:'',v?.url].filter(Boolean).join('\n');break
+    body=['联盟详情 · 电商视频榜'+when(p.topVideos?.at),v?.title,v?.date,v?.duration?Number(v.duration).toFixed(1)+' 秒':'',v?.id?'视频 ID '+v.id:'',v?.url].filter(Boolean).join('\n');break
    }
    case 'chat':{
     const m=p.thread?.rows?.[+el.dataset.msg]
@@ -556,7 +560,7 @@ function sourceText(el){
    }
    case 'workflow':{
     const t=(p.tracks||[]).find(x=>x.sku===p.workflow?.sku)
-    body=[p.workflow?.sku,conflictLabel(p)||p.workflow?.stage,t?.reason,...(t?.routes||[]),t?.official?.summary].filter(Boolean).join('\n')||'本地合作进度';break
+    body=uniq([p.workflow?.sku,conflictLabel(p)||p.workflow?.stage,...(t?.routes?.length?t.routes:[t?.reason]),t?.official?.summary].filter(Boolean)).join('\n')||'本地合作进度';break
    }
    case 'check':{
     const t=p.tracks?.[Number(el.dataset.trackIndex)],check=el.dataset.check
@@ -602,10 +606,16 @@ function mountSourceTools(){
   card.hidden=false;close.hidden=!pin
   ;(el.closest('dialog')||document.body).appendChild(card)
   el.setAttribute('aria-describedby','sourcePanel')
-  const rect=el.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight
+  position()
+  motion(card,'translateY(3px)',145)
+ }
+ function position(){
+  if(!trigger)return
+  if(!trigger.isConnected)return dismiss()
+  const rect=trigger.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight
+  if(rect.bottom<0||rect.top>innerHeight)return dismiss()
   card.style.left=Math.max(10,Math.min(rect.left,innerWidth-w-10))+'px'
   card.style.top=Math.max(10,Math.min(rect.bottom+h+18<innerHeight?rect.bottom+8:rect.top-h-8,innerHeight-h-10))+'px'
-  motion(card,'translateY(3px)',145)
  }
  const target=e=>e.target.closest?.('[data-source]')
  const leave=()=>{clear();if(!pinned)hiding=setTimeout(()=>dismiss(),180)}
@@ -635,9 +645,9 @@ function mountSourceTools(){
   }
  },true)
  document.addEventListener('focusin',e=>{if(trigger&&e.target!==trigger&&!card.contains(e.target))dismiss()})
- document.addEventListener('scroll',e=>{if(!card.contains(e.target))dismiss()},true)
+ document.addEventListener('scroll',e=>{if(!card.contains(e.target)){if(pinned)position();else dismiss()}},true)
  document.addEventListener('close',()=>dismiss(),true)
- window.addEventListener('resize',()=>dismiss())
+ window.addEventListener('resize',position)
  document.addEventListener('toggle',e=>{
   const el=e.target
   if(!el.open)return
@@ -655,13 +665,13 @@ function paintPanelSection(el,html,last){
  if(last===html)return last
  const focused=document.activeElement
  const key=el.contains(focused)?focused.closest('[data-n],[data-list]'):null
- const scroll=el.parentElement.scrollTop
+ const scroller=el.closest('.table')||el.parentElement,scroll=scroller.scrollTop
  el.innerHTML=html
  if(key){
   const next=[...el.querySelectorAll('[data-n],[data-list]')].find(x=>x.dataset.n===key.dataset.n&&x.dataset.list===key.dataset.list)
   ;(next?.querySelector('[data-source="'+(focused.dataset.source||'')+'"]')||next?.querySelector('button')||next)?.focus({preventScroll:true})
  }
- el.parentElement.scrollTop=scroll
+ scroller.scrollTop=scroll
  if(!last)motion(el)
  return html
 }

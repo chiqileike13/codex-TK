@@ -167,3 +167,37 @@ test('expiry alone is not consent to reapply; new submission, refusal, resubmiss
  }
  a.equal(mod().action(person(card,inb('O pedido expirou e ainda tenho interesse.')),expired,now)?.sampleStep,'renew')
 })
+
+test('substantive filming plans preserve the relevant context; shelf events alone are never consent',()=>{
+ for(const [text,why] of [['Sim, vou mostrar uma tarefa do meu dia a dia com a escada.',/dia a dia/],['Estou reformando a casa e já me imagino gravando a pintura dos quartos com a escada.',/pintura/],['Posso gravar com a escada, poderia mandar uma para o vídeo?',/gravar/],['Vamos fazer uma parceria?',/parceria/],['Preciso de uma amostra para entender o funcionamento antes de gravar.',/conhecer/]]){
+  const a1=mod().action(person(inb(text)),q,now)
+  a.equal(a1?.sampleStep,'first',text);a.match(a1.reply,why);a.ok(require('./inbox.cjs').valid(a1.reply));a.ok(!a1.reply.includes('?'))
+ }
+ const shelf=inb('商品已添加到橱窗'),yes=inb('Boa noite, eu topo a parceria!')
+ a.ok(!mod().action(person(shelf),q,now))
+ a.equal(mod().action(person(shelf,yes,shelf),q,now)?.sampleStep,'first')
+ const cases=person(shelf,yes)
+ cases.thread.rows[0]=out('A capa para iPad e o kit de MacBook Neo estão no convite.')
+ const conditional=mod().action(cases,q,now)
+ a.match(conditional.reply,/produto compatível/)
+ a.doesNotMatch(conditional.reply,/da escada/)
+ for(const text of ['Quero fazer um vídeo com a escada se tiver cachê.', 'Topo gravar com a escada. Será que chega em 3 dias?', 'Vou mostrar uma tarefa no telhado com a escada.', 'Vou mostrar uma tarefa no meu vídeo mas já pedi a amostra.','Vou mostrar a escada, mas preciso de autorização pra usar suas fotos.', 'Preciso de uma amostra. O link do convite não abre.'])a.ok(!mod().action(person(inb(text)),q,now),text)
+})
+test('a cancellation card may be followed by confirmation of the OLD application, never treat later resubmission as the old one',()=>{
+ const old=inb('Solicitei essa, se precisar solicito outra'),done=inb('O prazo expirou, ainda tenho interesse')
+ const p=person(card,old,out('Entendi, a equipe analisa cada pedido.'),done)
+ a.equal(mod().action(p,expired,now)?.sampleStep,'renew')
+ a.ok(!mod().action(person(card,old,done,inb('Já solicitei outra. Expirou a anterior.')),expired,now))
+ a.ok(!mod().action(person(card,inb('Fiz outro pedido'),done),expired,now))
+})
+test('only relevant evidence from an interested creator can enrich an existing response, never send the supplement on its own',()=>{
+ const m=mod(),p=person(inb('Tenho interesse sim'),out('Você tem algum vídeo para compartilhar?'),inb('Fiz esse vídeo de música, olha: https://vt.tiktok.com/sample/'))
+ const a1=m.action(p,q,now)
+ a.equal(a1?.combine,true)
+ const base='Obrigado pelo link! Vou conferir o vídeo de música que você mandou.'
+ const signed=m.combine(p,q,a1,base,now)
+ a.ok(signed?.startsWith(base));a.match(signed,/Amostra grátis/);a.ok(require('./inbox.cjs').valid(signed))
+ for(const text of ['', '😊💛','Solicite uma amostra pelo convite.','Seu pedido está em análise.','O produto está esgotado.','Qual é o modelo do seu iPad?','Só um momento, por favor.'])a.ok(!m.combine(p,q,a1,text,now))
+ a.ok(!m.combine(p,expired,a1,base,now));a.ok(!m.combine(p,q,a1,base,now+1500000))
+ a.ok(!m.combine(person(inb('Segue meu vídeo')),q,a1,base,now))
+})

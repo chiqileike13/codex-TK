@@ -1,0 +1,54 @@
+'use strict'
+const {test}=require('node:test'),assert=require('node:assert/strict')
+const {valid}=require('./inbox.cjs'),N=require('./next-action.cjs'),guides=require('./creator-guide.cjs')
+const mod=()=>require('./selected-follow.cjs')
+function scenario(){
+ const now=Date.now(),n='test_one',sku='BXG-3.2-D'
+ const t={sku,id:'row',pid:'1',expiresAt:now+7200000,stage:'待审核',checks:{当款待审核:true,无冲突或暂停:true,实质双向交流:true,型号适配:false,'当款 Brief':false,具体拍法:false},values:{},routes:[]}
+ const prior={at:new Date(now-3600000).toISOString(),handle:n,status:'sent',reply:'Como você mostraria a escada de 3,8 m?'}
+ const rows=[{side:'out',body:'Veja o modelo de 3,8 m. '+guides.urls.find(u=>u.endsWith('/inox-38/'))},{side:'in',body:'Pedi uma amostra'},{side:'out',body:prior.reply}]
+ const p={n,workflow:{waiting:true},tracks:[t],thread:{n,full:true,rows}}
+ return {now,p,state:{a:prior},d:{sku,kind:'brief',reply:'A escada do seu pedido é a de inox de 3,2 m. Aqui vai a referência certa.',reason:'按申请纠正之前提到的尺寸'}}
+}
+test('exact prior receipt permits one correction, not a repeated question or cross-SKU guide',()=>{
+ const {now,p,state,d}=scenario(),m=mod(),x=m.prepare(p,state,d,now)
+ assert.ok(x?.action.follow&&x.action.guide.url.endsWith('/'+guides.key(d.sku)+'/'))
+ assert.ok(m.recheck(p,x,state,now))
+ assert.ok(!m.prepare(p,state,{...d,reply:d.reply+' Pode confirmar?'},now))
+ assert.ok(!m.prepare(p,state,{...d,sku:'BXG-3.8-A'},now))
+ assert.ok(!m.prepare(p,state,{...d,kind:'choose'},now))
+ p.thread.rows.unshift({side:'out',body:x.action.guide.url})
+ assert.ok(!m.recheck(p,x,state,now))
+})
+test('stop on a new reply, changed order, incomplete thread, missing or uncertain receipt, hold or reused topic',()=>{
+ for(const change of [
+  ({p})=>p.thread.rows.push({side:'in',body:'Ok'}),
+  ({p})=>p.tracks[0].id='other',({p})=>p.tracks[0].stage='已发货',
+  ({p})=>p.thread.full=false,({p})=>p.workflow.conflict=true,
+  ({p})=>p.thread.rows[1].body='Não quero mais contato',
+  ({state})=>delete state.a,({state})=>state.a.status='uncertain',
+  ({state})=>state.b={handle:state.a.handle,status:'pending'},
+  ({p,now})=>p.tracks[0].expiresAt=now-100,
+  ({p})=>p.thread.rows.push({...p.thread.rows.at(-1)}),
+  ({p})=>p.thread.rows[1].body='Outro contexto',
+  ({p})=>p.thread.rows[1].pics=['https://example.invalid/one.jpg'],
+  ({d})=>d.reply='Nova mensagem',({p})=>p.n='other',
+  ({state,now})=>state.b={...state.a,reply:'Outro assunto',at:new Date(now-10)}
+ ]){
+  const q=scenario(),{p,state,d,now}=q,m=mod(),x=m.prepare(p,state,d,now)
+  assert.ok(x);change(q)
+  assert.ok(!m.recheck(p,x,state,now),String(change))
+ }
+})
+test('official feedback regenerates from the original account and current verified facts',()=>{
+ const {now,p,state,d}=scenario(),m=mod()
+ p.workflow.waiting=false
+ state.a.reply=p.thread.rows.at(-1).body='Combinado, obrigada!'
+ Object.assign(p.tracks[0].checks,{型号适配:true,'当款 Brief':true,具体拍法:true})
+ p.creatorDetail={n:p.n,schema:2,at:new Date(now-3600000).toISOString(),commerce:{视频数:0},videos:[],cooperation:{预计发布率:'0%'}}
+ const x=m.prepare(p,state,{kind:'official',sku:d.sku,reason:'回告低发布率'},now)
+ assert.ok(x?.action.notice&&N.safe(x.action.reply,p,x.action,valid,now))
+ p.creatorDetail.cooperation.预计发布率='40%'
+ assert.ok(!m.recheck(p,x,state,now))
+})
+

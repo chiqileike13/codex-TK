@@ -10,6 +10,7 @@ async function capture(extract,label=trendLabel){
  const pause=ms=>new Promise(r=>setTimeout(r,ms))
  let base=extract(false)
  if(!base)return null
+ const initialPage=base
  const snapshot=()=>document.body.innerText.split('内容相似的达人')[0].split('\n').map(t=>t.replace(/\u00a0/g,' ').trim()).filter(Boolean)
  for(let retry=0;retry<8;retry++){
  const lines=snapshot(),lo=lines.indexOf('按商品类目查看 GMV'),hi=lines.indexOf('合作指标',lo+1)
@@ -59,7 +60,10 @@ async function capture(extract,label=trendLabel){
  if(current()!==selected)options().find(e=>e.innerText===selected)?.parentElement.click()
  }
  base=extract(false);const media=extract(true)
- if(!media||!base||media.n!==base.n)return null
+ if(!media||!base||media.n!==base.n||base.n!==initialPage.n||initialPage.period!==base.period)return null
+ if(initialPage.rankEmpty&&base.rankEmpty&&media.rankEmpty&&media.commercePresent&&media.cardCount===0&&
+    !base.videos.length&&all&&commerce)base.rankingStatus='empty'
+ delete base.rankEmpty
  for(const v of base.videos){const item=media.videos.find(x=>x.id===v.id);if(item)Object.assign(v,{commerceRank:item.commerceRank,plays:item.plays,likeCount:item.likeCount,duration:item.duration})}
  return {...base,profile,sales,cooperation,channels,categories,gender,age,regions,all,commerce,trendPeriod,trends,schema:2}
 }
@@ -92,9 +96,22 @@ function metric(value,currency=false){
  if(!Number.isSafeInteger(Math.round(n*100))||(!currency&&!Number.isInteger(n)))return null
  return {value:n,mark:m[3]?'≥':scale>1?'≈':''}
 }
+function confirmedEmpty(old,r){
+ if(!old?.n||old.n!==r.n||r.schema!==2||r.rankingStatus!=='empty'||!Array.isArray(r.videos)||r.videos.length||!r.commerce||!r.all)return false
+ const end=period=>{
+  const m=String(period).match(/-\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s*\(GMT-3\)$/)
+  return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN
+ }
+ return end(r.period)>=end(old.period)
+}
+function rankHistory(old,r){
+ if(!old||old.n!==r.n)return
+ if(old.videos?.length&&confirmedEmpty(old,r))return {at:old.at,period:old.period,videos:old.videos}
+ return old.previousRanking
+}
 function incompleteReason(old,r){
  if(old?.schema!==2)return ''
- if(old.videos?.length&&!r.videos?.length)return 'videos-not-ready'
+ if(old.videos?.length&&!r.videos?.length&&!confirmedEmpty(old,r))return 'videos-not-ready'
  if(old.commerce&&!r.commerce)return 'commerce-not-ready'
  if(Object.keys(old.trends||{}).length>Object.keys(r.trends||{}).length)return 'trends-not-ready'
  return ''
@@ -105,6 +122,8 @@ function save(r,url){
  const db=require('./panel-data.cjs').data('detail-stats'),old=db[r.n]
  const reason=incompleteReason(old,r)
  if(reason)throw Error(reason)
+ const prior=rankHistory(old,r)
+ if(prior)r.previousRanking=prior
  for(const v of r.videos){
  const src=v.cover;delete v.cover
  if(!/^\d{16,22}$/.test(v.id))continue
@@ -187,5 +206,5 @@ function collect(names=[],limit=1,force=false,once=false,deliver=null){
  finally{if(owned&&tab)try{js(tab.targetId,'if(window.name==='+JSON.stringify(owned)+')window.close()')}catch{};if(!deliver)atomic(file('detail-jobs'),status);else if(!status[n]?.ok)deliver(null,url,status[n]?.error)}
  }
 }
-module.exports={trendLabel,incompleteReason,metric,capture,save,run,intro,asksVideo,readOne(n,deliver){if(!process.send||process.env.TK_LOCAL_ONLY!=='1'||!n)throw Error('local worker only');collect([n],1,true,true,deliver)}}
+module.exports={trendLabel,incompleteReason,rankHistory,metric,capture,save,run,intro,asksVideo,readOne(n,deliver){if(!process.send||process.env.TK_LOCAL_ONLY!=='1'||!n)throw Error('local worker only');collect([n],1,true,true,deliver)}}
 if(require.main===module){const names=process.argv.slice(2).filter(n=>/^[\w.]{1,64}$/.test(n));run(names,names.length||1,!!names.length)}

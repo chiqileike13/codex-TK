@@ -23,7 +23,12 @@ function extract(withMedia=false){
  const url='https://www.tiktok.com/@'+n+'/video/'+id
  videos.push({id,title:a.slice(0,j).join(' ')||'无标题',date:a[j].slice(5),views:a[j+1],likes:a[j+2],cover:img.src,url,types:[type],...extra})
  }
- return {n,...(withMedia?{cardCount:ranks.电商,commercePresent:!!heading}:{}),period:lines[k-1],gmv:lines[k+1],units:lines[k+3],videos}
+ // An empty section is meaningful only when the platform actually says so.
+ const list=text.split('内容相似的达人')[0].split('\n').map(x=>x.trim()).filter(Boolean)
+ const hot=list.indexOf('热门视频'),shop=list.indexOf('电商视频',hot+1)
+ const rankEmpty=!cards.length&&hot>=0&&shop===hot+2&&list[hot+1]==='暂无热门视频'&&list[shop+1]==='暂无热门视频'&&
+  !list.some(x=>/加载失败|加载中|网络异常|请稍后刷新|请求失败/.test(x))
+ return {n,rankEmpty,...(withMedia?{cardCount:ranks.电商,commercePresent:!!heading}:{}),period:lines[k-1],gmv:lines[k+1],units:lines[k+3],videos}
 }
 function parse(s){
  const m=String(s).replace(/\s/g,'').match(/^R\$([\d.]+(?:,\d+)?)(mil|mi|万)?$/i)

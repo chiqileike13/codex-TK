@@ -64,9 +64,9 @@ function firstLadderVideo(rows,recent){
  const ask=fold(rows[i].body)
  if(!/^[^?]*\bja (?:gravou|fez) (?:algum |um )?video (?:de vendas )?(?:com |de |sobre )(?:outro modelo de |uma )?escadas?\?(?: se tiver,? pode me mostrar por aqui\?)?$/.test(ask))return
  const older=rows.slice(0,i),before=older.slice(older.findLastIndex(r=>r.side==='out')+1).map(r=>fold(r.body))
- if(!/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,! .]+)?(?:eu )?usaria sim[,!. ]+(?:so que |mas )?nao tenho (?:essa |a |uma )?escada[.! ]*$/.test(before.join(' ')))return
+ if(!/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,! .]+)?(?:(?:ao|do) lado da minha casa[.! ]+)?(?:eu )?usaria sim[,!. ]+(?:so que |mas )?nao tenho (?:essa |a |uma )?escada[.! ]*$/.test(before.join(' ')))return
  if(!older.some(r=>r.side==='in'&&/^(?:ao|do) lado da minha casa[.! ]*$/.test(fold(r.body))))return
- return {intro:['Entendi, seria seu primeiro vídeo com uma escada! 😊 Gostei da ideia de gravar ao lado da sua casa. Você pode mostrar quanto espaço ela ocupa fechada e depois aberta.','明白了，这是你第一次拍梯子视频！😊 我喜欢你在家旁边拍摄的想法，可以对比一下梯子收拢和展开时占用的空间。']}
+ return {intro:['Entendi, seria seu primeiro vídeo de vendas com uma escada! 😊 Gostei da ideia de gravar ao lado da sua casa. Você pode mostrar quanto espaço ela ocupa fechada e depois aberta.','明白了，这是你第一次拍梯子带货视频！😊 我喜欢你在家旁边拍摄的想法，可以对比一下梯子收拢和展开时占用的空间。']}
 }
 function intent(p,{selected=false,prior=[]}={}){
  if(!p?.n||!p.workflow||p.thread?.n!==p.n||!p.thread.full||p.thread.failed||p.thread.draft||p.reviewHold||p.draftOnly||

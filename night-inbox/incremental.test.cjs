@@ -1,5 +1,16 @@
 const test=require('node:test'),a=require('node:assert/strict'),{chat,detail}=require('./incremental.cjs')
 const p={n:'a'},pending={...p,stages:['待审核']},sent={...p,stages:['已发货']},complete={...p,thread:{full:true,at:'2026-12-02',rows:[{body:'oi'}]}}
+test('a named pending review can look up missing official data only in a quiet gap, never resume batch collection',()=>{
+ const {permitLookup}=require('./incremental.cjs')
+ const person={...complete,detailEligible:true,stages:['待审核'],workflow:{stage:'待审核'}}
+ const now=Date.parse('2026-12-29T12:34:00Z')
+ const opts={requested:['a'],explicit:true,running:false}
+ a.ok(permitLookup(person,opts,now))
+ for(const change of [{running:true},{explicit:false},{requested:null},{requested:['b']},{requested:['a','b','c','d']}])a.ok(!permitLookup(person,{...opts,...change},now))
+ for(const change of [{detailEligible:false},{reviewHold:true},{workflow:{conflict:true}},{thread:{full:false}},{stages:['已完成']}])a.ok(!permitLookup({...person,...change},opts,now))
+ a.ok(!permitLookup(person,opts,now+4*60000))
+ a.ok(!permitLookup(person,opts,now-4*60000))
+})
 test('scheduled inbox keeps unread changes and receipt checks without bypassing holds',()=>{
  const {inboxCandidate}=require('./incremental.cjs')
  const p={selected:true,cached:true}

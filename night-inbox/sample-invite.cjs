@@ -1,0 +1,89 @@
+'use strict'
+// Free sample application guidance only. No recommendation, approval or shipment transition.
+const boundary=require('./creator-policy-24.cjs')
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim()
+const paid=/\b(?:taxa fixa|cache|valor fixo|quanto (?:paga|pagam)|comissao|pagamento|cobro|reembolsavel|reembolso|remuneracao|pago por video|publi paga)\b/
+const stop=/\b(?:nao (?:quero|tenho interesse|posso|vou|aceito|consigo|me (?:mande|chame|procure))|sem interesse|pare de|desisti|desisto|nao envie|nao entre em contato|cancelei|rejeitado|negado|violacao|infracao|telhado|ultimo degrau|laje|teste de peso|subir no muro|suspens[oa]|conta bloqueada)\b/
+const claim=/免费样品申请|\b(?:solicitei|pedi (?:a|uma|outra|de novo|pelo|essa|aquela)|ja pedi\b|fiz (?:a |uma |o |um )?(?:nov[oa] )?(?:solicitacao|pedido)|pedid[oa] (?:feito|em analise|aprovad[oa])|aguard[oa] (?:a )?aprovacao|minha solicitacao|meu pedido esta|ja (?:apliquei|recebi|enviei o pedido)|ja (?:foi )?aprova[dr][oa]?)\b/
+const ended=/\b(?:expir\w+|prazo (?:acabou|encerrou|venceu)|tempo (?:acabou|venceu)|perdi o prazo)\b/
+const renewal=/\b(?:novo pedido|nova solicitacao|novo envio|pedir (?:outra|novamente|de novo)|solicitar (?:novamente|de novo)|peca (?:outra|novamente|de novo)|solicite (?:outra|novamente|de novo))\b/
+function guided(body){
+ const s=fold(body)
+ return /(?:\b(?:solicite|peca|pode(?:m)? (?:pedir|solicitar|fazer o pedido)|consegue (?:pedir|solicitar)|tente (?:pedir|solicitar)|toque|clique|selecione)\b.{0,76}(?:amostra|pedido|convite|produto|por la)|amostra.{0,100}\b(?:solicite|peca|solicitar|pedir|fazer o pedido|faca o pedido|tocar|clicar|selecione|toque|clique)\b|(?:convite|pagina do produto).{0,60}(?:faca o pedido|pode solicitar|pode pedir|solicite|peca uma))/.test(s)
+}
+const fresh=(q,n,now)=>q?.n===n&&q.tab==='全部'&&q.loaded===true&&Number.isFinite(Date.parse(q.at))&&now>=Date.parse(q.at)&&now-Date.parse(q.at)<20*60000
+function proof(q,n,now=Date.now()){
+ if(!fresh(q,n,now))return
+ if(q.hit===false&&q.empty===true&&q.candidates===0)return 'first'
+ if(q.hit===true&&q.empty===false&&q.candidates===1&&q.stage==='已过期'&&q.title?.trim())return 'renew'
+}
+const yes=/\b(?:topo|tenho interesse|quero (?:sim|gravar|realizar|fazer|divulgar|participar)|aceito (?:sim|a parceria|participar)|adoraria (?:fazer|gravar|participar)|posso fazer|vamos fazer (?:a |uma )?parceria|vou solicitar a amostra|pretendo (?:gravar|fazer o video)|preciso de uma amostra|poderia mandar uma|manda uma (?:a?mostra)|me manda.{0,36}(?:gravar|video)|me manda (?:a|uma) escada|(?:envia|manda) (?:uma |a |essa )?escada (?:que eu|pra|para)|(?:gostaria|quero|preciso) (?:de )?(?:uma |a )?amostra)\b/
+function intent(p,{selected=false,prior=[]}={}){
+ if(!p?.n||!p.workflow||p.thread?.n!==p.n||!p.thread.full||p.thread.failed||p.thread.draft||p.reviewHold||p.draftOnly||
+    p.workflow.conflict||p.workflow.declined||p.workflow.life||p.creative?.stage==='暂停联系'||p.samples?.length||p.tracks?.length)return
+ const rows=p.thread.rows.filter(r=>r.side==='in'||r.side==='out')
+ const last=rows.at(-1)
+ if(!last||last.side!==(selected?'out':'in')||selected&&(p.inboxPreview||p.workflow.reminded))return
+ const flags=boundary.situation(rows)
+ if(flags.has(29)||flags.has(34)||boundary.repeatedRisk(rows))return
+ const shop=rows.filter(r=>r.side==='out').map(r=>r.body||'')
+ const ins=rows.filter(r=>r.side==='in'),texts=ins.map(r=>fold(r.body))
+ const s=fold(texts.join(' ')),recent=fold(rows.slice(rows.findLastIndex(r=>r.side==='out')+1).map(r=>r.body).join(' '))
+ if(!shop.length||!ins.length||stop.test(s)||paid.test(s))return
+ const offer=fold(shop.join(' '))
+ const hasLadder=/\bescadas?\b/.test(offer),hasIpad=/\bipad\b/.test(offer),hasMac=/\bmacbook\b/.test(offer)
+ const category=hasLadder&&!hasIpad&&!hasMac?'ladder':!hasLadder&&hasIpad&&!hasMac?'ipad':!hasLadder&&!hasIpad&&hasMac?'mac':null
+ if(ended.test(s)){
+  const index=rows.findLastIndex(r=>r.side==='in'&&/^免费样品申请\s+已取消\s+免费样品\s+/.test(r.body||''))
+  if(index<0||!ended.test(texts.at(-1))||!selected&&!ended.test(recent))return
+  const after=rows.slice(index+1)
+  if(after.some(r=>r.side==='out'&&guided(r.body)&&renewal.test(fold(r.body)))||prior.some(x=>renewal.test(fold(x))&&guided(x)))return
+  const end=after.findIndex(r=>r.side==='in'&&ended.test(fold(r.body)))
+  if(end<0||after.slice(end).some(r=>r.side==='in'&&claim.test(fold(r.body))))return
+  if(!selected&&/preco|problema|taxa|como (?:faco|vai)|onde esta|envio|entrega|aprovacao|estoque|link|produto errado|nao consigo|reprov/.test(recent))return
+  return {kind:'renew',category,card:rows[index].body}
+ }
+ if(claim.test(s)||shop.concat(prior).some(guided))return
+ const scene=/sim estou construindo/.test(s)&&/vitrine/.test(offer)&&/ideia/.test(offer)
+ const experience=/fornece amostra gratis/.test(s)&&/trabalhei.{0,20}escadas/.test(s)
+ const request=/faco o video.{0,30}dia a dia/.test(s)&&/uso escada/.test(s)
+ if(!yes.test(s)&&!(selected&&(scene||experience||request)))return
+ if(!selected){
+  // Never let the invitation replace a real question, attachment, negotiation or negative.
+  if(!category||rows.slice(rows.findLastIndex(r=>r.side==='out')+1).some(r=>r.image||r.pics?.length||!r.body))return
+  const clean=recent.replace(/^(?:(?:oi|ola|boa tarde|bom dia|boa noite|tudo bem)[!,. ]+)+/,'').replace(/[!. ,\p{Extended_Pictographic}\uFE0F]+$/gu,'')
+  if(!/^(?:(?:eu )?(?:topo(?: sim| a parceria)?|tenho interesse(?: sim| na parceria)?|aceito (?:sim|a parceria|participar)|quero (?:sim|participar|fazer a parceria)|adoraria fazer uma parceria|quero (?:uma |a )?amostra(?: gratis)?|vou solicitar a amostra(?: entao)?|topo gravar(?: um video)?(?: (?:da|com a) escada)?))$/.test(clean))return
+ }
+ if(!category&&!(selected&&hasIpad&&hasMac&&!hasLadder))return
+ if((hasIpad||hasMac)&&/nao tenho|incompativel|outro modelo/.test(s))return
+ return {kind:'first',category:category||'cases'}
+}
+function action(p,q,now=Date.now(),options={}){
+ const x=intent(p,options)
+ if(!x||proof(q,p.n,now)!==x.kind)return
+ const renew=x.kind==='renew'
+ let reply,zh
+ if(renew){
+  if(!x.card.split('\n').map(s=>s.trim()).includes(q.title))return
+  if(!/escada/.test(fold(q.title)))return
+  const specs=fold(q.title).match(/\b(\d[.,]\d)\s*m\b/g)
+  const material=fold(q.title).includes('carbono')?'aço carbono':fold(q.title).includes('inox')?'inox':''
+  if(!material||specs?.length!==1)return
+  const measure=specs[0].slice(0,3).replace('.',',')
+  const product='escada de '+material+' de '+measure+' m'
+  reply='Conferi no TikTok Shop e o pedido da '+product+' expirou. Desculpe pela espera! Se ainda tiver interesse e a opção “Amostra grátis” estiver disponível na página dessa escada, pode fazer um novo pedido por lá. Se já fez outro, não precisa repetir. A equipe avalia cada pedido manualmente. 😊'
+  zh='我在 TikTok Shop 核实了，'+measure.replace(',','.')+' 米'+(material==='inox'?'不锈钢':'碳钢')+'梯的申请已过期。抱歉让你久等！如果还感兴趣，且该款商品页仍有免费样品入口，可以重新申请。已重新提交就不用再申请，团队会逐份人工审核。'
+ }else{
+  const lead=options.lead||'',leadZh=options.leadZh||''
+  if(!!lead!==!!leadZh||lead&&(!options.selected||/[\n?？]|https?:|@|\d{5}|aprova|enviare|garant|amostra|pedido|solicit|comiss|gr[aá]tis|prazo/i.test(lead)||boundary.unsafeReply(lead)))return
+  const ladder=x.category==='ladder'
+  const item=ladder?'da escada':x.category==='ipad'?'da capa para iPad':x.category==='mac'?'do kit para MacBook Neo':'do produto compatível'
+  const subject=ladder?'梯子':x.category==='ipad'?'iPad 保护壳':x.category==='mac'?'MacBook Neo 套装':'适配商品'
+  const prefix=lead||(ladder?'Que bom que topa a parceria! 😊':'Que bom que topa! Confira primeiro se o modelo indicado no convite é o do seu aparelho. 😊')
+  if(!ladder&&lead&&!/modelo|compativel|encaix/.test(fold(lead)))return
+  reply=prefix+' Se ainda não fez o pedido, abra o convite '+item+' no TikTok Shop e toque em “Amostra grátis”, se a opção aparecer. A equipe analisa cada solicitação manualmente.'
+  zh=(leadZh||(ladder?'很高兴你愿意合作！':'很高兴你愿意合作！请先确认邀请中的型号和你的设备一致。'))+' 如果还没申请，可以打开 TikTok Shop 的'+subject+'邀请，看到“免费样品”入口后点击申请。每份申请由团队人工审核。'
+ }
+ return {action:'reply',sampleStep:x.kind,step:renew?'引导过期重申':'引导免费申请',reason:renew?'平台已核当款过期，未发现新申请':'合作意愿明确，免费样品全部页未查到申请，首次说明入口',reply,zh}
+}
+module.exports={proof,intent,action,guided}

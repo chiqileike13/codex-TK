@@ -37,6 +37,16 @@ function refreshCandidates(people,jobs,now=Date.now()){
  return people.filter(p=>p.detailEligible&&p.detail&&!p.workflow?.conflict&&p.tracks?.some(t=>!t.deferred&&require('./official-policy.cjs').eligible(t))&&detail(p,now)&&!(now-Date.parse(jobs[p.n]?.at)<3600000))
   .sort((a,b)=>(Date.parse(a.creatorDetail?.at)||0)-(Date.parse(b.creatorDetail?.at)||0)).slice(0,3).map(p=>p.n)
 }
+// The per-account verifier can see a new application before the full sample
+// list refreshes. Include that conversation in the change detector too.
+function pendingNames(rows,at,checks,now=Date.now()){
+ const {safe}=require('./panel-data.cjs'),{visible}=require('./application-claim.cjs')
+ const names=new Set(rows.map(s=>s.n).filter(n=>n&&safe(n)))
+ for(const [n,r] of Object.entries(checks||{})){
+  if(safe(n)&&r?.n===n&&!names.has(n)&&visible(r,at,[],now))names.add(n)
+ }
+ return [...names].sort()
+}
 function run(force=false,scheduled=false){
  const {engine,atomic}=require('./inbox.cjs'),P=require('./panel-data.cjs')
  const dest=path.join(engine,'auto-progress.json'),lock=dest+'.lock'
@@ -45,8 +55,10 @@ function run(force=false,scheduled=false){
   const inputs=['followup','approval-review','review','seen','panel-product-track','panel-detail-stats','panel-classified-covers','panel-sales-shots','panel-works','panel-metrics','panel-samples','panel-pending-verified','panel-stage-checks','panel-content','panel-ops','panel-sales','panel-advice','panel-review','panel-official-review','panel-top-three']
   const deps=['next-action','progress-sweep','progress-evidence','product-track','creative-flow','official-policy','panel-data','workflow-view','creator-guide','review']
   const sample=P.data('samples'),fresh=P.data('pending-verified',null)
-  const pending=Date.parse(fresh?.at)>Date.parse(sample.at)?fresh:sample
-  const names=[...new Set(P.samples({stages:{待审核:pending.stages.待审核}}).map(s=>s.n))].sort()
+  inputs.push('panel-claim-checks')
+  deps.push('application-claim')
+  const pending=Date.parse(fresh?.at)>Date.parse(sample.pendingAt||sample.at)?fresh:sample
+  const names=pendingNames(P.samples({stages:{待审核:pending.stages.待审核}}),pending.pendingAt||pending.at,P.data('claim-checks',{}))
   return guard.digest([inputs.map(x=>stamp(path.join(engine,x+'.json'))),deps.map(x=>stamp(path.join(__dirname,x+'.cjs'))),names.map(n=>[n,stamp(path.join(engine,'threads',n+'.json'))]),Math.floor(Date.now()/3600000)])
  }
  guard.acquire(lock)
@@ -69,7 +81,7 @@ function run(force=false,scheduled=false){
   return {...latest,refreshed:candidates.length-failed.length,deferred:failed.length}
  }finally{guard.release(lock)}
 }
-module.exports={project,sweep,run,refreshCandidates}
+module.exports={project,sweep,run,refreshCandidates,pendingNames}
 if(require.main===module){
  try{console.log(JSON.stringify(run(process.argv.includes('--force'),process.argv.includes('--scheduled'))))}
  catch(e){console.error('progress-sweep failed',e.code||e.message);process.exitCode=1}

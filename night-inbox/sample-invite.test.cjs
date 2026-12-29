@@ -105,3 +105,53 @@ test('selected supplemental guidance is exact, one-time and can never ask while 
  p.samples.push({stage:'待审核'})
  a.ok(!S.recheck(p,r,state,now))
 })
+
+function trial(p,options={}){
+ const {simulator}=require('./patrol-sim.cjs'),keys=[],input=[{n,rows:structuredClone(p.thread.rows)}]
+ let proof=options.proof||q
+ const io=simulator({people:[structuredClone(p)],sampleLookup(names,stop,row){
+  keys.push(...names)
+  if(proof==='busy')throw Error('sample-session-timeout')
+  if(proof)row({...proof,at:new Date().toISOString()})
+ },...options})
+ return {io,keys,run:()=>io.round(input).events[0],set:value=>{proof=value}}
+}
+test('scheduled message flow obtains current proof locally, syncs one receipt and never replays an invitation',()=>{
+ for(const [p,proof,kind] of [[person(inb('Topo sim')),q,'first'],[person(card,inb('O prazo expirou, posso pedir de novo?')),expired,'renew']]){
+  const {run,io,keys}=trial(p,{proof}),first=run()
+  a.equal(first.status,'sent');a.equal(first.sampleStep,kind)
+  a.ok(first.verified&&first.threadSynced&&first.replyZh)
+  a.equal(run().status,'seen');a.equal(io.metrics().clicks,1);a.equal(io.metrics().calls,0)
+  a.deepEqual(keys,[n])
+ }
+})
+test('lookup outage retains a business-only request for recheck instead of a speculative reply or model fallback',()=>{
+ const {run,io,set}=trial(person(inb('Topo sim')),{proof:'busy'})
+ a.equal(run().status,'read-error')
+ a.equal(io.metrics().calls,0);a.equal(io.metrics().clicks,0)
+ set(q)
+ a.equal(run().status,'sent');a.equal(run().status,'seen')
+ a.equal(io.metrics().clicks,1)
+})
+test('never send on input change; uncertain click is only inspected on re-entry',()=>{
+ const x=trial(person(inb('Topo sim')),{changeBeforeSend:true})
+ a.equal(x.run().status,'changed');a.equal(x.io.metrics().clicks,0)
+ const y=trial(person(inb('Topo sim')),{failClick:true})
+ a.equal(y.run().status,'uncertain');a.equal(y.run().status,'uncertain')
+ a.equal(y.io.metrics().clicks,1);a.deepEqual(y.keys,[n])
+})
+test('understands Brazilian sample requests with an opening and split acceptance, without replacing a different issue',()=>{
+ for(const text of ['Topo sim! Como faço pra pedir a amostra?', 'Gostaria de receber uma amostra grátis para gravar o vídeo.', 'Tenho interesse em fazer uma parceria!', 'Eu gostaria de solicitar uma amostra da escada.', 'Boa tarde, gostaria de uma amostra grátis', 'Como faço para pedir a amostra gratuita?', 'Quero fazer parceria com vocês 😊']){
+  a.equal(mod().intent(person(inb(text)))?.kind,'first',text)
+ }
+ a.equal(mod().intent(person(inb('Topo sim!'),inb('Como faço pra pedir a amostra?')))?.asks,true)
+ for(const text of ['Tenho interesse, mas o convite não chegou.', 'Topo sim! Já solicitei.', 'Topo sim, qual a comissão?', 'Como funciona a parceria?', 'Como pedir uma amostra? E a taxa fixa?', 'Quero fazer parceria com vocês mas meu pedido está pendente.']){
+  a.ok(!mod().intent(person(inb(text))),text)
+ }
+})
+test('expiry alone is not consent to reapply; new submission, refusal, resubmission instructions and other issues take priority',()=>{
+ for(const text of ['O pedido expirou e já mandei outro pedido.', 'O pedido expirou mas não tenho mais interesse.', 'Expirou. Não precisa mais.', 'Expirou. Fiz outro pedido.', 'O prazo expirou, mas só trabalho com cachê.', 'Esse pedido expirou. Fiz uma nova solicitação.', 'Expirou e agora quero outra escada de 5,6 m.','O meu pedido expirou.']){
+  a.ok(!mod().action(person(card,inb(text)),expired,now),text)
+ }
+ a.equal(mod().action(person(card,inb('O pedido expirou e ainda tenho interesse.')),expired,now)?.sampleStep,'renew')
+})

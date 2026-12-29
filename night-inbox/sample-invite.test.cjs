@@ -14,6 +14,8 @@ test('a willing creator can apply without qualifying for recommendation, no prio
  const x=mod().action(p,q,now)
  a.match(x.reply,/amostra grátis/i);a.match(x.reply,/convite/i);a.doesNotMatch(x.reply,/\?|aprovad|enviamos/i)
  a.equal(x.sampleStep,'first');a.equal(p.tracks.length,0)
+ a.ok(mod().action({...p,tracks:[{stage:'待确认商品'}]},q,now))
+ a.ok(!mod().action({...p,tracks:[{stage:'待确认商品',pid:'1'}]},q,now))
  for(const v of [{n:'other'},{at:new Date(now+3000).toISOString()},{at:new Date(now-1800000).toISOString()},{empty:false},{tab:'待审核'},{hit:true},{loaded:false},{candidates:1}])
   a.ok(!mod().action(p,{...q,...v},now))
 })

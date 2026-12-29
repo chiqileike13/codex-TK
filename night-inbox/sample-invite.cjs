@@ -9,6 +9,7 @@ const ended=/\b(?:expir\w+|prazo (?:acabou|encerrou|venceu)|tempo (?:acabou|venc
 const renewal=/\b(?:novo pedido|nova solicitacao|novo envio|pedir (?:outra|novamente|de novo)|solicitar (?:novamente|de novo)|peca (?:outra|novamente|de novo)|solicite (?:outra|novamente|de novo))\b/
 function guided(body){
  const s=fold(body)
+ if(/(?:amostra|convite|pagina).{0,120}(?:fazer um novo pedido|fazer uma nova solicitacao|pedir de novo|pedir novamente)/.test(s))return true
  return /(?:\b(?:solicite|peca|pode(?:m)? (?:pedir|solicitar|fazer o pedido)|consegue (?:pedir|solicitar)|tente (?:pedir|solicitar)|toque|clique|selecione)\b.{0,76}(?:amostra|pedido|convite|produto|por la)|amostra.{0,100}\b(?:solicite|peca|solicitar|pedir|fazer o pedido|faca o pedido|tocar|clicar|selecione|toque|clique)\b|(?:convite|pagina do produto).{0,60}(?:faca o pedido|pode solicitar|pode pedir|solicite|peca uma))/.test(s)
 }
 const fresh=(q,n,now)=>q?.n===n&&q.tab==='全部'&&q.loaded===true&&Number.isFinite(Date.parse(q.at))&&now>=Date.parse(q.at)&&now-Date.parse(q.at)<20*60000
@@ -20,7 +21,8 @@ function proof(q,n,now=Date.now()){
 const yes=/\b(?:topo|tenho interesse|quero (?:sim|gravar|realizar|fazer|divulgar|participar)|aceito (?:sim|a parceria|participar)|adoraria (?:fazer|gravar|participar)|posso fazer|vamos fazer (?:a |uma )?parceria|vou solicitar a amostra|pretendo (?:gravar|fazer o video)|preciso de uma amostra|poderia mandar uma|manda uma (?:a?mostra)|me manda.{0,36}(?:gravar|video)|me manda (?:a|uma) escada|(?:envia|manda) (?:uma |a |essa )?escada (?:que eu|pra|para)|(?:gostaria|quero|preciso) (?:de )?(?:uma |a )?amostra)\b/
 function intent(p,{selected=false,prior=[]}={}){
  if(!p?.n||!p.workflow||p.thread?.n!==p.n||!p.thread.full||p.thread.failed||p.thread.draft||p.reviewHold||p.draftOnly||
-    p.workflow.conflict||p.workflow.declined||p.workflow.life||p.creative?.stage==='暂停联系'||p.samples?.length||p.tracks?.length)return
+    p.workflow.conflict||p.workflow.declined||p.workflow.life||p.creative?.stage==='暂停联系'||p.samples?.length||
+    p.tracks?.some(t=>t.stage!=='待确认商品'||t.sku||t.pid||t.application||t.values?.暂停或冲突||t.values?.意愿===false||t.values?.型号===false||t.incompatible))return
  const rows=p.thread.rows.filter(r=>r.side==='in'||r.side==='out')
  const last=rows.at(-1)
  if(!last||last.side!==(selected?'out':'in')||selected&&(p.inboxPreview||p.workflow.reminded))return

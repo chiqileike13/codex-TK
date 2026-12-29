@@ -51,7 +51,7 @@ function canAsk(p,t,f){
  return !msgs(p).some(r=>r.side==='in'?r.image||r.pics?.length||/https?:|tiktok\.com|\[图片/i.test(r.body):
   /(?:mand|envi|compartilh|pass|mostr).{0,50}(?:link|print|video seu|seu video|resultado|exemplo)|(?:ja|tem|teria|possui).{0,35}(?:video|vendeu|venda|divulgou|gravou).{0,60}\?|quant[oa]s? (?:pedidos|vendas)|melhor video|mais curtidas|outro produto.{0,45}\?/i.test(fold(r.body)))
 }
-function official(p,t,now){
+function official(p,t,now,exampleId){
  const f=facts(p,t,now)
  if(!f)return
  const out=fold(msgs(p).filter(r=>r.side==='out').map(r=>r.body).join(' '))
@@ -68,6 +68,28 @@ function official(p,t,now){
  const lead=feedback?'A pedido da supervisão, conferi seu top (views/curtidas):':''
  const note=best?'Destaque em curtidas: '+best.pt+'.':''
  const join=(...s)=>s.filter(Boolean).join(' ')
+ // Only a named, reviewed follow-up may cite a profile work. Finding it on
+ // the creator's page is not evidence that they submitted that particular URL.
+ if(exampleId!=null){
+  if(!feedback||notice||ask||t.routes?.length||t.recommended||t.values.无同类视频!==true||f.related.length||
+     p.workflow?.waiting||p.workflow?.reminded||typeof exampleId!=='string'||!/^\d{16,22}$/.test(exampleId))return
+  const prior=msgs(p).filter(r=>r.side==='in').map(r=>fold(r.body))
+  if(!prior.some(x=>/meu perfil/.test(x)&&/olhada|olhar|conferir|dar uma olhada/.test(x))||
+     prior.some(x=>/https?:|tiktok\.com/.test(x))||/(?:posso|podemos).{0,100}(?:referencia|citar|indicar).{0,65}\?/.test(out))return
+  const works=(p.works||[]).filter(w=>w.author===p.n&&w.authorVerified===true&&w.verified===true&&
+   w.canonical==='https://www.tiktok.com/@'+p.n+'/video/'+w.videoId&&Number.isSafeInteger(w.likes)&&w.likes>500)
+  const w=works.find(x=>x.videoId===exampleId)
+  if(!w||!(now-Date.parse(w.checkedAt)>=0&&now-Date.parse(w.checkedAt)<day)||items.some(v=>v.id===exampleId)||
+     works.filter(x=>x.likes===w.likes).length!==1)return
+  const amount=w.likesApprox&&w.likes>=1000?fmt(w.likes/1000)+' mil':fmt(w.likes)
+  const intro='A pedido da supervisão, vi no Shop (views/likes):'
+  const check='Posso citar o vídeo de '+amount+' curtidas como referência?'
+  const peak=items.length>1&&best.likeCount>0&&items.filter(x=>x.likeCount===best.likeCount).length===1
+  let reply=join(intro,...lines,peak?'O '+best.commerceRank+'º se destacou!':'',check)
+  if(reply.length>390)reply=join(intro,...lines,check)
+  if(reply.length>390)return
+  return say('确认已核主页作品',reply,{track:t.id,official:true,officialChecked:true,urls:items.map(v=>v.url),exampleId})
+ }
  let reply=join(lead,...lines,note,rateText,question)
  if(notice&&!feedback&&!question){
   reply='A pedido da supervisão, conferi seu perfil para '+label(t)+'. Taxa estimada de publicação no TikTok Shop: '+String(rate).replace('.',',')+'%. É uma estimativa da plataforma e seguimos com a análise. 😊'
@@ -88,7 +110,7 @@ function official(p,t,now){
  const step=question&&reply.endsWith(question)?(other?'索取本人作品':'询问同类经历'):feedback?'反馈官方电商数据':'提醒预计发布率'
  return say(step,reply,{track:t.id,official:true,officialChecked:f.complete,urls:feedback?items.map(v=>v.url):[],notice:!!rateText&&reply.includes('Taxa estimada'),finishFeedback:!!(feedback&&(notice&&!reply.includes('Taxa estimada')||question&&!reply.endsWith(question)))})
 }
-function plan(p,{now=Date.now(),status='',guideHistory=[]}={}){
+function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId}={}){
  const pool=available(p)
  if(!pool.length)return
  const rows=msgs(p),outs=rows.filter(r=>r.side==='out').map(r=>r.body).concat(guideHistory)
@@ -118,14 +140,14 @@ function plan(p,{now=Date.now(),status='',guideHistory=[]}={}){
  }
  if(askIdea)return next('交流拍法','Em que cena você gostaria de mostrar '+product+' no vídeo?')
  if(!c.实质双向交流&&!asked(/(?:parceria|interesse|topa).{0,55}\?/))return next('确认合作','Ainda tem interesse em fazer a parceria com '+product+'?')
- return official(p,t,now)
+ return official(p,t,now,exampleId)
 }
 
 function safe(text,p,action,valid,now=Date.now()){
  if(!action?.official||text!==action.reply||text.length>390||!/^[a-z0-9_.]{1,64}$/i.test(p.n))return false
  const t=target(p)
  if(t?.id!==action.track||!t)return false
- const canonical=official(p,t,now)
+ const canonical=official(p,t,now,action.exampleId)
  if(!canonical||canonical.reply!==text)return false
  let plain=text
  for(const url of canonical.urls)plain=plain.replace(url,'obra')

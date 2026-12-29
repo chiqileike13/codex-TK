@@ -50,12 +50,13 @@ function intent(p,{selected=false,prior=[]}={}){
   const index=rows.findLastIndex(r=>r.side==='in'&&/^免费样品申请\s+已取消\s+免费样品\s+/.test(r.body||''))
   if(index<0||!ended.test(texts.at(-1))||!selected&&!ended.test(recent))return
   const after=rows.slice(index+1)
+  const requestText=fold(after.slice(after.findLastIndex(r=>r.side==='out')+1).map(r=>r.body).join(' '))
   if(after.some(r=>r.side==='out'&&guided(r.body)&&renewal.test(fold(r.body)))||prior.some(x=>renewal.test(fold(x))&&guided(x)))return
   const end=after.findIndex(r=>r.side==='in'&&ended.test(fold(r.body)))
   if(end<0||after.some(r=>r.side==='in'&&(claim.test(fold(r.body))||/\b(?:(?:fiz|enviei|mandei|abri|tenho) (?:outro|outra|nov[oa])|nao (?:tenho mais interesse|precisa mais|preciso mais)|pedido pendente|pedido em andamento)\b/.test(fold(r.body)))))return
-  if(!selected&&(!/\b(?:posso|consigo|gostaria de|quero) (?:fazer (?:um novo pedido|uma nova solicitacao)|(?:pedir|solicitar) (?:outra|de novo|novamente))\b|\b(?:ainda tenho interesse|continuo interessad[oa]|tenho interesse na parceria)\b/.test(recent)||
-    /(?:outr[ao] (?:produto|modelo|escada)|nao (?:preciso|quero|tenho|precisa)|\d[,.]\d\s*m\b)/.test(recent)))return
-  if(!selected&&/preco|problema|taxa|como (?:faco|vai)|onde esta|envio|entrega|aprovacao|estoque|link|produto errado|nao consigo|reprov/.test(recent))return
+  if(!selected&&(!/\b(?:posso|consigo|gostaria de|quero) (?:fazer (?:um novo pedido|uma nova solicitacao)|(?:pedir|solicitar) (?:outra|de novo|novamente))\b|\b(?:ainda tenho interesse|continuo interessad[oa]|tenho interesse na parceria)\b/.test(requestText)||
+    /(?:outr[ao] (?:produto|modelo|escada)|nao (?:preciso|quero|tenho|precisa)|\d[,.]\d\s*m\b)/.test(requestText)))return
+  if(!selected&&/preco|problema|taxa|como (?:faco|vai)|onde esta|envio|entrega|aprovacao|estoque|link|produto errado|nao consigo|reprov/.test(requestText))return
   return {kind:'renew',category,card:rows[index].body}
  }
  if(claim.test(s)||shop.concat(prior).some(guided))return

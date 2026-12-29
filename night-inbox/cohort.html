@@ -51,7 +51,7 @@ let mode='',reason=''
 const gap='未匹配申请'
 function selectMode(m){
  mode=Object.hasOwn(categories,m)?m:''
- filter=m==='gaps'&&types.includes(gap)?gap:'全部'
+ filter=m==='gaps'&&types.includes(gap)?gap:types.find(t=>'step-'+encodeURIComponent(t)===m)||'全部'
  reason='';$('q').value=''
 }
 function setView(m){
@@ -96,8 +96,8 @@ if(d.rows.some(p=>p.audit)){
   el.onclick=()=>setView(mode===m?'':m)
   $('audit').append(el)
  }
- selectMode(location.hash.slice(1))
 }
+selectMode(location.hash.slice(1))
 const count=t=>t==='全部'?d.rows.length:d.summary.counts[t]||0
 $('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+(t===gap&&d.rows.some(r=>r.group===gap&&r.audit)?'原未匹配':t)+'<b>'+count(t)+'</b></button>').join('')
 function detail(p){
@@ -154,7 +154,7 @@ document.addEventListener('pointerover',e=>{const b=e.target.closest('[data-tip]
 document.addEventListener('pointerout',e=>{if(!pin&&e.target.closest('[data-tip]'))hide()})
 document.addEventListener('focusin',e=>{if(e.target.dataset.tip&&!pin&&e.target.matches(':focus-visible'))show(e.target)})
 document.addEventListener('focusout',hide)
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){const label=f.dataset.filter;setView(label===gap?'gaps':types.includes(label)&&label!=='全部'?'step-'+types.indexOf(label):'')}})
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){const label=f.dataset.filter;setView(label===gap?'gaps':types.includes(label)&&label!=='全部'?'step-'+encodeURIComponent(label):'')}})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 document.addEventListener('toggle',e=>{if(e.target.matches('details[open]'))motion(e.target.lastElementChild)},true)
 addEventListener('resize',hide);addEventListener('scroll',hide,{passive:true})

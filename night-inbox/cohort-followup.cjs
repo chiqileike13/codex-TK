@@ -76,12 +76,15 @@ function run(manifest,commit=false){
  assert(existing[job.batch],'unrecognized base batch')
  const backup=file(manifest.replace(/\.json$/,'-prior.json'))
  if(!fs.existsSync(backup))fs.copyFileSync(db,backup,fs.constants.COPYFILE_EXCL)
- Object.assign(existing[job.batch],notes)
- c.atomic(db,existing)
+ const changed=Object.entries(notes).some(([n,note])=>JSON.stringify(existing[job.batch][n])!==JSON.stringify(note))
+ if(changed){
+  Object.assign(existing[job.batch],notes)
+  c.atomic(db,existing)
+ }
  const summary=review.run(job.batch)
  const result=read('panel-cohort.json')
  for(const [n,x] of Object.entries(notes))assert.deepEqual(result.rows.find(p=>p.n===n)?.audit,x.audit,'stale projection')
- return {counts,summary}
+ return {counts,summary,changed}
 }
 module.exports={verify,sample,reconcile,run}
 if(require.main===module)console.log(JSON.stringify(run(process.argv[2],process.argv[3]==='--commit')))

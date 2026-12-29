@@ -13,6 +13,12 @@
 #audit button:hover{box-shadow:0 0 0 1px #258c7f}
 #audit button b{margin-left:6px;font-variant-numeric:tabular-nums}
 #audit button:focus-visible{outline:2px solid #08796f;outline-offset:2px}
+#reasons:not([hidden]){display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 10px}
+#reasons button{font-size:13px;line-height:1.55;color:#385567;background:transparent;padding:5px 9px;border-radius:6px}
+#reasons button:hover,#reasons button[aria-pressed=true]{background:#d6efeb;color:#0c544e}
+#reasons b{margin-left:5px;font-variant-numeric:tabular-nums}
+#reasons button:focus-visible{outline:2px solid #08796f}
+#reasons[hidden],#audit[hidden]{display:none}
 .auditMark{font-size:12px;line-height:1.5;font-weight:500;display:block;color:#216c61;margin-top:2px}
 .auditMark.expired{color:#975619}
 .fact,.next{overflow-wrap:anywhere}
@@ -22,6 +28,7 @@
 <main><div class="top"><div><h1>回复后复核</h1><div id="sub" class="soft"></div></div><button id="stamp" class="src soft"></button></div>
 <nav id="filters" aria-label="按进度筛选"></nav>
 <nav id="audit" aria-label="按本次处理结果筛选" hidden></nav>
+<nav id="reasons" aria-label="按申请核查情况筛选" hidden></nav>
 <div class="strip"><input id="q" type="search" placeholder="搜索账号、商品或缺项" aria-label="搜索账号、商品或缺项"><small id="count" aria-live="polite"></small></div>
 <div class="table"><div class="cap"><span>达人</span><span>进度</span><span>已核实情况</span><span>下一步</span></div><div id="list"></div></div></main>
 <div id="pop" role="tooltip" hidden></div>
@@ -40,7 +47,43 @@ $('stamp').textContent='复核于 '+date(d.at)
 $('stamp').dataset.tip='北京时间。回执窗口 '+date(d.begin)+' 至 '+date(d.end)+'。待审核清单 '+date(d.pendingAt)+'，履约清单 '+date(d.activeAt)+'。'
 let filter='全部',pin=null,target=null,timer
 const categories={follow:'本次复核',sent:'已发送',hold:'不重问',empty:'未查到申请',expired:'已过期'}
-let mode=''
+let mode='',reason=''
+const gap='未匹配申请'
+function selectMode(m){
+ mode=Object.hasOwn(categories,m)?m:''
+ filter=m==='gaps'&&types.includes(gap)?gap:'全部'
+ reason='';$('q').value=''
+}
+function setView(m){
+ const url=location.pathname+location.search+(m?'#'+m:'')
+ try{history.replaceState(null,'',url)}catch{}
+ selectMode(m);draw()
+}
+function drawReasons(){
+ const nav=$('reasons'),show=filter===gap||mode==='empty'
+ nav.hidden=!show
+ if(!show){reason='';nav.replaceChildren();return}
+ const counts=new Map()
+ for(const r of d.rows){
+  if(r.group!==gap||!r.audit||mode&&!matchesAudit(r,mode))continue
+  const key=r.product||r.audit.status
+  counts.set(key,(counts.get(key)||0)+1)
+ }
+ if(!counts.size){nav.hidden=true;reason='';nav.replaceChildren();return}
+ const keys=[...counts].sort((a,b)=>b[1]-a[1])
+ if(!counts.has(reason))reason=''
+ const id=JSON.stringify(keys)
+ if(nav.dataset.key!==id||!nav.children.length){
+  nav.dataset.key=id
+  nav.replaceChildren(...keys.map(([name,size])=>{
+   const el=document.createElement('button'),num=document.createElement('b')
+   el.textContent=name;num.textContent=size;el.append(num);el.dataset.reason=name
+   el.onclick=()=>{reason=reason===name?'':name;$('q').value='';draw()}
+   return el
+  }))
+ }
+ for(const el of nav.children)el.setAttribute('aria-pressed',String(el.dataset.reason===reason))
+}
 const matchesAudit=(p,m)=>!!p.audit&&(m==='follow'||p.audit.status===categories[m])
 const source=p=>!p.audit?'':(p.audit.status==='已发送'?'平台发送回执、会话回读及本地台账一致':p.audit.status==='不重问'?'上次会话已问过或等待新进展':p.audit.status==='已过期'?'免费样品全部页明确显示已过期，原申请编号与商品核对一致':'免费样品全部页按账号搜索返回空列表。仅说明核查时未查到记录')+' · '+date(p.audit.at)
 if(d.rows.some(p=>p.audit)){
@@ -50,13 +93,13 @@ if(d.rows.some(p=>p.audit)){
   if(!size)continue
   const el=document.createElement('button')
   el.dataset.mode=m;el.innerHTML=title+'<b>'+size+'</b>'
-  el.onclick=()=>{filter='全部';mode=mode===m?'':m;$('q').value='';draw()}
+  el.onclick=()=>setView(mode===m?'':m)
   $('audit').append(el)
  }
- if(Object.hasOwn(categories,location.hash.slice(1)))mode=location.hash.slice(1)
+ selectMode(location.hash.slice(1))
 }
 const count=t=>t==='全部'?d.rows.length:d.summary.counts[t]||0
-$('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+t+'<b>'+count(t)+'</b></button>').join('')
+$('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+(t===gap&&d.rows.some(r=>r.group===gap&&r.audit)?'原未匹配':t)+'<b>'+count(t)+'</b></button>').join('')
 function detail(p){
  const sample='平台申请 · '+date(d.pendingAt),chat='已回读会话 · '+date(p.threadAt)
  const official='联盟详情 · '+date(p.detailAt)
@@ -75,8 +118,8 @@ function detail(p){
  return s
 }
 function draw(){
- hide();const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
- const rows=d.rows.filter(p=>(!mode||matchesAudit(p,mode))&&(filter==='全部'||p.group===filter)&&[p.n,p.group,p.audit?.status,p.product,p.memo,p.next,...p.sku.flatMap(t=>[t.sku,...t.missing])].join(' ').toLowerCase().includes(q)).sort((a,b)=>types.indexOf(a.group)-types.indexOf(b.group))
+ hide();drawReasons();const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
+ const rows=d.rows.filter(p=>(!mode||matchesAudit(p,mode))&&(!reason||reason===(p.product||p.audit?.status))&&(filter==='全部'||p.group===filter)&&[p.n,p.group,p.audit?.status,p.product,p.memo,p.next,...p.sku.flatMap(t=>[t.sku,...t.missing])].join(' ').toLowerCase().includes(q)).sort((a,b)=>types.indexOf(a.group)-types.indexOf(b.group))
  for(const el of $('filters').children)el.setAttribute('aria-pressed',String(!mode&&el.dataset.filter===filter))
  for(const el of $('audit').children)el.setAttribute('aria-pressed',String(el.dataset.mode===mode))
  $('count').textContent=rows.length+' 人 · 按账号去重，展开逐款核对'
@@ -111,10 +154,10 @@ document.addEventListener('pointerover',e=>{const b=e.target.closest('[data-tip]
 document.addEventListener('pointerout',e=>{if(!pin&&e.target.closest('[data-tip]'))hide()})
 document.addEventListener('focusin',e=>{if(e.target.dataset.tip&&!pin&&e.target.matches(':focus-visible'))show(e.target)})
 document.addEventListener('focusout',hide)
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){mode='';filter=f.dataset.filter;draw()}})
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){const label=f.dataset.filter;setView(label===gap?'gaps':types.includes(label)&&label!=='全部'?'step-'+types.indexOf(label):'')}})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 document.addEventListener('toggle',e=>{if(e.target.matches('details[open]'))motion(e.target.lastElementChild)},true)
 addEventListener('resize',hide);addEventListener('scroll',hide,{passive:true})
-addEventListener('hashchange',()=>{const m=location.hash.slice(1);mode=Object.hasOwn(categories,m)?m:'';filter='全部';$('q').value='';draw()})
+addEventListener('hashchange',()=>{selectMode(location.hash.slice(1));draw()})
 $('q').oninput=draw;draw()
 </script></html>

@@ -246,15 +246,23 @@ function browser(cfg,existingOnly=false,metrics={}){
    const selector='.arco-list-item:nth-child('+(v.rows.findIndex(x=>x.name===name)+1)+') [class^="uname-"]'
    if(!identity(v,name)){
     try{
-     check(js('document.querySelector('+JSON.stringify(selector)+')?.innerText')===name,'row-moved')
+     check(js('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');return e?.getClientRects().length?e.innerText.trim():null})()')===name,'row-moved')
      click(selector)
     }catch(e){
      if(!byAccount||!['cli-page-click','row-moved'].includes(e.message))throw e
      const w=get()
      check(w.br&&w.visible&&w.shop===cfg.shop&&!w.draft&&w.query===name,'busy')
      if(!identity(w,name)){
-      const ok=js('('+routing.selectExactRow.toString()+')('+JSON.stringify(name)+','+JSON.stringify(cfg.shop)+',document,new URL(location.href))')
-      check(ok===true,'row-moved')
+      const select=()=>js('('+routing.selectExactRow.toString()+')('+JSON.stringify(name)+','+JSON.stringify(cfg.shop)+',document,new URL(location.href))')
+      if(select()!==true){
+       // A virtual list can briefly leave only recycled, hidden rows in the DOM.
+       // Do not click by ordinal or change a draft. Allow one settled, exact lookup.
+       wait(700)
+       const settled=get()
+       check(settled.br&&settled.visible&&settled.shop===cfg.shop&&!settled.fail&&!settled.draft&&settled.query===name,'busy')
+       if(!identity(settled,name))check(select()===true,'row-moved')
+       metrics.rowSettled=(metrics.rowSettled||0)+1
+      }
      }
      metrics.exactRecoveries=(metrics.exactRecoveries||0)+1
     }

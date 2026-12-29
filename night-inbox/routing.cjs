@@ -99,7 +99,7 @@ module.exports.selectExactRow=function selectExactRow(n,shop,doc,url){
  const input=doc.querySelector('input[placeholder="搜索用户"]'),draft=doc.querySelector('#imTextarea')
  if(input?.value!==n||draft?.value!=='')return false
  const hits=Array.from(doc.querySelectorAll('[class^="contactCard-"]'),e=>e.querySelector('[class^="uname-"]'))
-  .filter(e=>e?.innerText.trim()===n)
+  .filter(e=>e?.innerText.trim()===n&&(!e.getClientRects||e.getClientRects().length>0)&&!e.closest('[hidden],[aria-hidden="true"]'))
  if(hits.length!==1||hits[0].closest('a,button,[contenteditable="true"]'))return false
  hits[0].click()
  return true

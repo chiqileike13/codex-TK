@@ -37,8 +37,11 @@ const shelf=r=>/^商品已添加到橱窗[。！!\s]*$/.test(r.body||'')
 function filming(recent,s,offer){
  if(!recent||/\b(?:taxa|se tiver|se voce|caso|so se|permissa[o]|autoriz\w*|direitos?|imagens? de voces|prazo|entrega|estoque|esgotad\w+|problema|erro|cancel\w*|whatsapp|preco|valor|reembols\w*|comissao|pagamento|contrato|exclusiv\w*|aprov\w*|ja (?:mandei|enviei|fiz)|cade|nao consigo|nao (?:abre|aparece)|fora do ar|link (?:do|da) (?:convite|produto|escada)|ipad|macbook)\b/.test(recent))return
  const video=/\b(?:videos?|gravar|gravando|mostraria|mostrar|mostrando|demonstrar|filmaria|exibir)\b/.test(recent)
- const wants=/\b(?:vou (?:mostrar|gravar|demonstrar)|pretendo (?:fazer|gravar)|mostraria|me imagino gravando|quero (?:gravar|realizar)|topo gravar|posso gravar|gostaria de gravar|faco o video)\b/.test(recent)
+ const wants=/\b(?:vou (?:mostrar|gravar|demonstrar)|pretendo (?:fazer|gravar)|mostraria|me imagino gravando|quero (?:gravar|realizar|fazer (?:o|um) video)|topo gravar|posso gravar|gostaria de gravar|faco o video)\b/.test(recent)
  const needed=/\b(?:preciso de uma amostra|poderia mandar uma|manda(?:r)? uma (?:a?mostra|escada)|envia(?:r)? uma amostra)\b/.test(recent)
+ const priorPlan=yes.test(s)||/\b(?:vou|pretendo|posso|quero) (?:gravar|fazer) (?:o |um )?video\b|\bfaco o video\b/.test(s)
+ if(priorPlan&&/^(?:beleza[,! ]+)?(?:mas )?e a escada[.? !]*$/.test(recent))return {intro:['Sobre a escada, a solicitação é pelo TikTok Shop. 😊','关于这款梯子，可以在 TikTok Shop 上提交申请。']}
+ if(priorPlan&&/\b(?:vendi|vendas|unidades)\b/.test(recent)&&/\b(?:tem|alguma|uma) (?:alguma )?(?:posicao|novidade)[?!. ]*$/.test(recent))return {combine:true}
  if(/https?:|www\.|@/.test(recent))return yes.test(s)&&/https:\/\/(?:(?:vt|vm|www)\.)?tiktok\.com\//.test(recent)&&!/\?[^=\s]*\s/.test(recent)?{combine:true}:undefined
  if(/\?/.test(recent)&&!(needed&&/\b(?:poderia|pode) mandar uma (?:para|pra) (?:os nossos |o |um )?videos?\s*\?[! ]*$/.test(recent)))return
  if(/\b(?:nao|nem|porem|so que|quando|quanto custa|como faco|qual (?:o|a))\b/.test(recent))return
@@ -77,8 +80,9 @@ function intent(p,{selected=false,prior=[]}={}){
   if(after.some(r=>r.side==='out'&&guided(r.body)&&renewal.test(fold(r.body)))||prior.some(x=>renewal.test(fold(x))&&guided(x)))return
   const end=after.findIndex(r=>r.side==='in'&&ended.test(fold(r.body)))
   if(end<0||after.some((r,i)=>r.side==='in'&&(i>=end&&claim.test(fold(r.body))||/\b(?:(?:fiz|enviei|mandei|abri|tenho|solicitei|pedi) (?:outro|outra|nov[oa])|nao (?:tenho mais interesse|precisa mais|preciso mais)|pedido pendente|pedido em andamento)\b/.test(fold(r.body)))))return
-  if(!selected&&(!/\b(?:posso|consigo|gostaria de|quero) (?:fazer (?:um novo pedido|uma nova solicitacao)|(?:pedir|solicitar) (?:outra|de novo|novamente))\b|\b(?:ainda tenho interesse|continuo interessad[oa]|tenho interesse na parceria)\b/.test(requestText)||
-    /(?:outr[ao] (?:produto|modelo|escada)|nao (?:preciso|quero|tenho|precisa)|\d[,.]\d\s*m\b)/.test(requestText)))return
+  const offeredAgain=after.slice(0,end).some(r=>r.side==='in'&&/\b(?:se (?:quiser|precisar) (?:eu )?(?:solicito|peco) (?:outra|de novo|novamente))\b/.test(fold(r.body)))
+  const willing=offeredAgain||/\b(?:posso|consigo|gostaria de|quero) (?:fazer (?:um novo pedido|uma nova solicitacao)|(?:pedir|solicitar) (?:outra|de novo|novamente))\b|\b(?:ainda tenho interesse|continuo interessad[oa]|tenho interesse na parceria)\b/.test(requestText)
+  if(!selected&&(!willing||/(?:outr[ao] (?:produto|modelo|escada)|nao (?:preciso|quero|tenho|precisa)|\d[,.]\d\s*m\b)/.test(requestText)))return
   if(!selected&&/preco|problema|taxa|como (?:faco|vai)|onde esta|envio|entrega|aprovacao|estoque|link|produto errado|nao consigo|reprov/.test(requestText))return
   return {kind:'renew',category,card:rows[index].body}
  }

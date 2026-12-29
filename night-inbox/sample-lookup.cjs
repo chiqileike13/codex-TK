@@ -1,0 +1,131 @@
+'use strict'
+// Only free-sample list searches on the existing shop tab. Never transitions an application.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+const handle=/^[a-z0-9_.]{1,64}$/
+function resolve(n,x){
+ if(!handle.test(n)||!x||x.n!==n||x.q!==n||x.tab!=='全部'||x.loaded!==true||x.busy!==false||
+    x.filtered!==false||x.error!==false||!Array.isArray(x.candidates))return
+ const base={n,tab:'全部',at:new Date().toISOString(),loaded:true,candidates:x.candidates.length}
+ if(!x.candidates.length&&x.empty===true)return {...base,hit:false,empty:true}
+ if(x.empty||x.candidates.filter(z=>z===n).length!==1||!x.details)return
+ const labels=x.details.split('\n').map(s=>s.trim()).filter(s=>/^(已取消|已过期|已拒绝|待审核|待发货|已发货|处理中|已完成)$/.test(s))
+ if(!labels.length)return
+ return {...base,hit:true,empty:false,stage:labels.length===1?labels[0]:'多份记录待核',title:labels.length===1?x.title:undefined}
+}
+function pending(scope,active,done){
+ const allowed=new Set(scope.groups.filter(x=>x.group==='未匹配申请').map(x=>x.n))
+ assert(new Set(scope.gaps).size===scope.gaps.length&&scope.gaps.every(n=>handle.test(n)&&allowed.has(n)),'invalid lookup scope')
+ return scope.gaps.filter(n=>{
+  const x=Object.hasOwn(done,n)?done[n]:null
+  const valid=x&&x.n===n&&x.tab==='全部'&&Number.isFinite(Date.parse(x.at))&&
+   ((x.hit===false&&x.loaded&&x.empty&&x.candidates===0)||(x.hit===true&&!!x.stage))
+  return !active.has(n)&&!valid
+ })
+}
+function lookupPage(shop,mode,n,old){
+ const all=s=>Array.from(document.querySelectorAll(s)),active=()=>all('.core-tabs-header-title-active').map(el=>el.innerText.split('\n')[0])
+ const input=document.querySelector('input[placeholder="搜索达人昵称"]')
+ if(location.origin!=='https://seller-br.tiktok.com'||location.pathname!=='/affiliate/sample/sample-request'||
+  new URL(location.href).searchParams.get('shop_id')!==shop||!input||!active().includes('免费样品')||
+  document.querySelector('[role=dialog],.core-modal-wrapper,input:focus,textarea:focus'))return
+ const busy=()=>!!document.querySelector('.core-spin-loading,.core-spin-icon,.core-table-loading,[aria-busy=true]')
+ const filtered=all('input:not([type=checkbox]):not([type=radio])').some(i=>i!==input&&i.value.trim()!=='')||
+  !!document.querySelector('.core-select-view-value:not(.core-select-view-placeholder) .core-tag')
+ if(mode==='check')return {q:input.value,tab:active().at(-1),busy:busy(),filtered}
+ if(mode==='tab'){
+  if(input.value||busy()||filtered||!['全部','待审核','已取消','处理中','待发货','已发货','已完成'].includes(n))return false
+  const tab=all('.core-tabs-header-title').filter(e=>e.innerText.split('\n')[0]===n)
+  if(tab.length!==1)return false
+  tab[0].click();return true
+ }
+ if(!active().includes('全部')||filtered)return
+ if(mode==='query'){
+  if(input.value!==old||busy()||!(/^[a-z0-9_.]{0,64}$/.test(n)))return false
+  window.__brSampleRead?.observer?.disconnect()
+  const mark=window.__brSampleRead={n,loaded:false}
+  mark.observer=new MutationObserver(()=>{
+   if(input.value!==n)return
+   if(busy())mark.seen=true
+   else if(mark.seen){mark.loaded=true;mark.observer.disconnect()}
+  })
+  mark.observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-busy']})
+  setTimeout(()=>mark.observer.disconnect(),26000)
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,n)
+  input.dispatchEvent(new Event('input',{bubbles:true}))
+  for(const type of ['keydown','keyup'])input.dispatchEvent(new KeyboardEvent(type,{bubbles:true,key:'Enter',code:'Enter',keyCode:13,which:13}))
+  return input.value===n
+ }
+ if(input.value!==n||busy()||window.__brSampleRead?.n!==n)return
+ const rows=all('tbody tr').filter(tr=>tr.cells.length===8)
+ const exact=rows.filter(tr=>tr.cells[1].innerText.split('\n').includes(n))
+ const result={n,tab:'全部',q:input.value,candidates:rows.map(tr=>exact.includes(tr)?n:null),filtered,busy:false,
+  loaded:window.__brSampleRead.loaded,empty:/列表为空/.test(document.querySelector('.core-table')?.innerText||''),
+  error:/网络错误|加载失败|操作频繁|请稍后|繁忙/.test(document.body.innerText)}
+ if(result.loaded&&!result.error&&exact.length===1){
+  const r=exact[0],expander=r.querySelector('[role=button][aria-expanded=false]')
+  if(expander){expander.click();return result}
+  if(r.nextElementSibling?.cells.length===1){
+   result.details=r.nextElementSibling.innerText
+   const lines=result.details.split('\n'),k=lines.findIndex(s=>/^(已取消|已过期|已拒绝|待审核|待发货|已发货|处理中|已完成)$/.test(s))
+   if(k>0)result.title=lines[k-1].trim()
+  }
+ }
+ return result
+}
+function run(scopeFile,outFile){
+ const c=require('./inbox.cjs'),sync=require('./panel-sync.cjs'),P=require('./panel-data.cjs'),R=require('./reliability.cjs')
+ assert(/^cohort-[\w-]+-scope\.json$/.test(scopeFile)&&/^cohort-[\w-]+-sample-lookup\.json$/.test(outFile),'use a scoped output file')
+ const f=x=>path.join(c.engine,x),lock=f('running'),scope=c.read(f(scopeFile))
+ assert(outFile===scopeFile.replace(/-scope\.json$/,'-sample-lookup.json'),'scope/output mismatch')
+ const done=fs.existsSync(f(outFile))?c.read(f(outFile)):{}
+ assert(Array.isArray(scope.gaps)&&Array.isArray(scope.groups))
+ const active=new Set(scope.gaps.length?P.build({names:scope.gaps}).people.filter(p=>p.samples.length).map(p=>p.n):[])
+ const queue=pending(scope,active,done)
+ if(!queue.length)return {checked:0,remaining:0,cached:Object.keys(done).length}
+ const shop=c.read(f('local.json')).shop
+ R.acquire(lock)
+ let call,tab,owned='',checked=0
+ try{
+  assert(!sync.nearPatrol(),'patrol approaching')
+  const surface=sync.page()
+  call=(mode,n='',old='')=>{
+   assert(R.owns(lock),'lost lock')
+   return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+')')
+  }
+  const start=call('check')
+  assert(start&&!start.busy&&!start.q&&!start.filtered,'filter or operator active')
+  tab=start.tab
+  if(tab!=='全部'){assert(call('tab','全部'));c.wait(2500)}
+  for(const n of queue){
+   if(sync.nearPatrol())break
+   const pre=call('check')
+   assert(pre?.tab==='全部'&&pre.q===owned&&!pre.busy&&!pre.filtered,'sample page changed')
+   const old=owned;owned=n
+   try{assert(call('query',n,old),'search not ready')}catch(e){
+    const s=call('check')
+    if(s?.q!==n){owned=old;throw e}
+   }
+   c.wait(2200)
+   let row
+   for(let j=0;j<10&&!row;j++){
+    if(j)c.wait(1200)
+    try{row=resolve(n,call('read',n))}catch(e){if(e.message!=='sample-session-timeout')throw e}
+   }
+   assert(row,'search result unverified, resume at the first missing account')
+   done[n]=row;c.atomic(f(outFile),done);checked++
+  }
+ }finally{
+  try{
+   if(tab&&R.owns(lock)){
+    let s=call('check')
+    if(owned&&s?.q===owned&&s.tab==='全部'&&!s.busy){assert(call('query','',owned));c.wait(2600);s=call('check')}
+    assert(s&&!s.q&&!s.busy,'verify the sample search was cleared')
+    if(tab!=='全部'&&s.tab==='全部')assert(call('tab',tab))
+   }
+  }finally{R.release(lock)}
+ }
+ return {checked,remaining:queue.length-checked,cached:Object.keys(done).length}
+}
+module.exports={pending,resolve,run}
+if(require.main===module)console.log(run(process.argv[2],process.argv[3]))
+

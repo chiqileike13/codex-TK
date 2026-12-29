@@ -1,6 +1,15 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
 const {preferFifty}=require('./panel-sync.cjs')
+test('incomplete middle pages and a short total trigger bounded rechecks without merging different snapshots',()=>{
+ const {inspectIndex}=require('./panel-sync.cjs')
+ const a={size:2,groups:[{n:'a',items:[{id:'1'},{id:'2'}]},{n:'b',items:[{id:'3'}]}]}
+ const b={size:2,groups:[{n:'c',items:[{id:'4'}]}]}
+ assert.deepEqual(inspectIndex([a,b],4),[])
+ assert.deepEqual(inspectIndex([a,b],5),[2])
+ assert.deepEqual(inspectIndex([{...a,groups:a.groups.slice(0,1)},b],4),[1,2])
+ assert.deepEqual(inspectIndex([a,{...b,groups:[a.groups[1]]}],4),[1,2])
+})
 test('keep 50 rows or accept a single page without a selector',()=>{
  for(const size of [50,null])preferFifty(()=>({size}),()=>assert.fail('unnecessary change'),()=>{})
 })

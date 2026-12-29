@@ -16,7 +16,9 @@ async function save(u){
  fs.writeFileSync(dest+'.'+process.pid,bytes);fs.renameSync(dest+'.'+process.pid,dest);return true
  }catch{return false}
 }
-module.exports={local,save,root}
+// Stable identity for a cached panel link and the original signed source.
+const reference=u=>/^\/chat-media\/[0-9a-f]{64}$/.test(u)?u:'/chat-media/'+id(u)
+module.exports={local,save,root,reference}
 if(require.main===module){
  const urls=new Set(require('./panel-data.cjs').build().people.flatMap(p=>p.thread?.rows.flatMap(x=>x.pics||[])||[]).filter(x=>x.startsWith('https:')))
  let ok=0,queue=[...urls]

@@ -516,6 +516,17 @@ function subgroups(label,arr){
 }
 
 function hydratePending(view){
+ const claims=new Map((view.sampleLive?.claims||[]).map(x=>[x.n,x]))
+ if(claims.size)for(const p of view.people){
+  const x=claims.get(p.n),s=x?.sample
+  if(!s||s.n!==p.n||s.stage!=='待审核'||p.samples?.length||x.track?.pid!==s.pid||x.track?.sku!==s.sku||
+     ![s.pid,s.skuId,s.application].every(v=>typeof v==='string'&&/^\d{15,23}$/.test(v))||
+     !(Date.parse(s.at)>Date.parse(view.pendingAt))||!(Date.now()>=Date.parse(s.at)&&Date.now()-Date.parse(s.at)<86400000))continue
+  p.samples=[s];p.stages=[s.stage];p.tracks=[x.track]
+  if(!p.workflow?.conflict&&!p.workflow?.life&&!p.inboxPreview&&!p.workflow?.eligible){
+   p.workflow={...p.workflow,sku:s.sku,stage:s.stage,type:x.next||'核对当款'}
+  }
+ }
  const index=view.sampleLive?.pendingIndex
  if(!index||index.at!==view.pendingAt)return
  const groups=new Map(index.groups)

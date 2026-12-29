@@ -121,4 +121,34 @@ test('a selected profile example asks about that specific work once, never asks 
  t.values.无同类视频=false
  assert.ok(!m.prepare(p,state,pick,now))
 })
+test('one verified commerce card can be discussed by exact video without treating an incomplete ranking as complete',()=>{
+ const {now,p,state,d}=scenario(),m=mod(),t=p.tracks[0]
+ p.workflow.waiting=false
+ state.a.reply=p.thread.rows.at(-1).body='Anotei sua ideia de vídeo!'
+ Object.assign(t.checks,{型号适配:true,'当款 Brief':true,具体拍法:true})
+ const id='7412345678901234567',url='https://www.tiktok.com/@'+p.n+'/video/'+id
+ const one={commerceRank:1,id,url,title:'Mochila de viagem',plays:589,likeCount:16}
+ p.creatorDetail={n:p.n,schema:2,at:new Date(now-10000).toISOString(),commerce:{视频数:2},videos:[one]}
+ const pick={kind:'official',sku:d.sku,reason:'只反馈已核实的一条数据',spotlight:{id,note:'Gostei da comparação dos dois tamanhos!'}}
+ assert.equal(N.facts(p,t,now).complete,false)
+ assert.ok(!N.plan(p,{now}))
+ const job=m.prepare(p,state,pick,now)
+ assert.ok(job?.action.official&&!job.action.officialChecked)
+ assert.ok(N.safe(job.action.reply,p,job.action,valid,now))
+ assert.match(job.action.reply,/589 visualizaç.*16 curtidas/)
+ assert.ok(job.action.reply.includes(url)&&job.action.reply.includes(pick.spotlight.note))
+ assert.doesNotMatch(job.action.reply,/top|ranking|\?/i)
+ for(const note of ['Pode enviar o vídeo de novo?','Consulte https://example.org','Pedido aprovado!','Tem mais vendas?']){
+  assert.ok(!m.prepare(p,state,{...pick,spotlight:{id,note}},now))
+ }
+ for(const change of [{url:url.replace(p.n,'wrong')},{commerceRank:0},{plays:undefined},{likeCount:null}]){
+  p.creatorDetail.videos=[{...one,...change}]
+  assert.ok(!m.prepare(p,state,pick,now))
+ }
+ p.creatorDetail.videos=[one]
+ one.likeCount++
+ assert.ok(!m.recheck(p,job,state,now))
+ p.thread.rows.unshift({side:'out',body:'Já vi '+url})
+ assert.ok(!m.prepare(p,state,pick,now))
+})
 

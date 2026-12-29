@@ -134,7 +134,7 @@ function action(p,q,now=Date.now(),options={}){
 }
 // Only changed inbound turns reach this function. Gather proofs in a single sample-tab
 // session, then evaluate the saved conversation. No search or retry of historic leads.
-function stage(people,state,{lookup,stop=()=>false,now}={}){
+function stage(people,state,{lookup,stop=()=>false,now,catalog=[]}={}){
  const byName=new Map(),prior=new Map(),blocked=new Set()
  for(const p of people)if(p?.n&&p.thread?.rows?.at(-1)?.side==='in'){
   byName.set(p.n,p);prior.set(p.n,[])
@@ -145,8 +145,12 @@ function stage(people,state,{lookup,stop=()=>false,now}={}){
   if(['pending','uncertain'].includes(v.status))blocked.add(v.handle)
   if(v.status==='sent'&&v.reply)prior.get(v.handle).push(v.reply)
  }
- const result=new Map()
- for(const [n,p] of byName)if(!blocked.has(n)&&intent(p,{prior:prior.get(n)}))result.set(n,{reason:'lookup-unverified'})
+ const result=new Map(),claims=new Set(),C=require('./application-claim.cjs')
+ for(const [n,p] of byName){
+  if(blocked.has(n))continue
+  if(C.reported(p))claims.add(n)
+  if(claims.has(n)||intent(p,{prior:prior.get(n)}))result.set(n,{reason:'lookup-unverified'})
+ }
  if(!result.size)return result
  const found=new Map()
  try{
@@ -161,6 +165,12 @@ function stage(people,state,{lookup,stop=()=>false,now}={}){
  }
  for(const [n,q] of found){
   if(!q)continue
+  if(claims.has(n)){
+   const p=byName.get(n),time=now??Date.now()
+   const claim=C.match(p,q,catalog,time)
+   result.set(n,{claim,lookup:q,ack:claim&&C.confirm(p,q,catalog,time),reason:claim?'application-on-file':fresh(q,n,time)?'claim-unconfirmed':'lookup-unverified'})
+   continue
+  }
   const a=action(byName.get(n),q,now??Date.now(),{prior:prior.get(n)})
   const freshEmpty=proof(q,n,now??Date.now())==='first'
   result.set(n,a?{action:a,lookup:q}:{reason:freshEmpty?'expiry-unconfirmed':q.hit&&fresh(q,n,now??Date.now())?'application-on-file':'lookup-unverified',lookup:q})

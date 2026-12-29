@@ -82,6 +82,14 @@ function build({names:requested}={}){
  if(fresh&&(inScope(s)||s.stage==='待发货'&&contentRows.some(r=>r.n===s.n&&(s.pid?r.pid===s.pid:r.title===s.title))))continue
  person(s.n).samples.push(s)
  }
+ // A just-submitted sample may post between complete sweeps. Overlay only
+ // verified application IDs until a newer official snapshot supersedes them.
+ const claimChecks=data('claim-checks',{})
+ for(const [n,record] of Object.entries(claimChecks)){
+  if(!safe(n)||!wantedName(n)||record?.n!==n)continue
+  const row=require('./application-claim.cjs').visible(record,raw.pendingAt||raw.at,map.get(n)?.samples||[])
+  if(row)person(n).samples.push(row)
+ }
  const base=orders(),extra=data('sales',{rows:[]})
  for(let o of [...base,...extra.rows]){
  if(wanted&&!wanted.has(o.n))continue

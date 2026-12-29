@@ -293,9 +293,17 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
    }catch{ /* The regular per-thread path below records incomplete reads. */ }
   }
  }
- const invitePlans=invite.stage(possible,state,{stop:()=>!sr.owns(lock)||Date.now()-blockStart>(night?410000:1320000)})
+ const invitePlans=invite.stage(possible,state,{catalog:productsForGuides,stop:()=>!sr.owns(lock)||Date.now()-blockStart>(night?410000:1320000)})
  if(invitePlans.size){
   report.metrics.applicationChecks=(report.metrics.applicationChecks||0)+invitePlans.size
+  const claimFile=f('panel-claim-checks.json')
+  const verified=[...invitePlans.values()].map(x=>x.claim).filter(x=>x?.application)
+  if(send&&verified.length&&sr.owns(lock)){
+   const checks=fs.existsSync(claimFile)?read(claimFile):{}
+   for(const x of verified)if(!checks[x.n]||Date.parse(x.at)>Date.parse(checks[x.n].at))checks[x.n]=x
+   atomic(claimFile,checks)
+   report.metrics.confirmedApplications=(report.metrics.confirmedApplications||0)+verified.length
+  }
   const missing=[...invitePlans.values()].filter(v=>v.reason==='lookup-unverified').length
   if(missing)report.metrics.applicationUnverified=(report.metrics.applicationUnverified||0)+missing
  }
@@ -398,6 +406,12 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  if(request)r.sampleCheck={status:request.lookup?.stage||request.reason||'未查到申请',at:request.lookup?.at}
  if(canReview&&request?.reason==='lookup-unverified'){
   r.status='read-error';r.error='sample-lookup-incomplete';r.reason='申请状态未读全，保留来信下轮复核';continue
+ }
+ if(canReview&&current&&request?.ack&&!held(n,m)){
+  const quick=request.ack
+  r.dispatch='local';r.status='queued';r.applied=true;r.claimVerified=quick.verified.sku;r.replyZh=quick.zh
+  jobs.push({r,n,k,sig,item:{mayInvite:false},current,evidence,expected:sr.plan(cfg,n,a),remember,quick,claimProof:request.lookup})
+  continue
  }
  if(canReview&&current&&request?.action?.action==='reply'&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
   const quick=request.action
@@ -580,6 +594,8 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  try{
  if(held(n)){r.status='held';continue}
+ const claimValid=()=>!job.claimProof||require('./application-claim.cjs').confirm(current,job.claimProof,productsForGuides)?.reply===pt
+ if(!claimValid()){r.status='changed';r.reason='当款申请信息已变化，需复核';continue}
  if(job.applicationLookup&&!invite.validated(current,job.applicationLookup,job.applicationPlan||job.quick)){r.status='changed';r.reason='样品核查过期或会话变化，重新核对';continue}
  if(advances&&(!followJobs.has(n)||!require('./selected-follow.cjs').recheck(current,followJobs.get(n),state))){r.status='changed';r.reason='当款信息已变，未发送';continue}
  if(job.quick?.track&&current?.tracks.some(t=>t.id===job.quick.track&&t.expiresAt<=Date.now())){r.status='changed';r.reason='当款申请已到期，重新核对';continue}
@@ -592,7 +608,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   r.status='skip';r.reason='历史会话已问过相同问题，不重复询问';remember();save();continue
  }
  const followOnly=job.quick?.follow===true
- const same=a=>a.visible!==false&&a.msgs?.length>0&&signature(a.msgs)===sig&&!held(n,a.msgs)&&
+ const same=a=>a.visible!==false&&a.msgs?.length>0&&signature(a.msgs)===sig&&!held(n,a.msgs)&&claimValid()&&
   (!r.sampleStep||invite.proof(job.applicationLookup||followJobs.get(n)?.d?.lookup,n)===r.sampleStep)&&(followOnly?
    a.shop===cfg.shop&&a.visible&&identity(a,n)&&a.top===n&&a.profile===n&&a.can&&!a.fail&&a.button===1&&a.msgs.at(-1)?.side==='out'&&
    'follow:'+sr.digest([n,a.msgs.at(-1).body])===job.expected.part&&(!job.expected.anchor||job.expected.anchor===a.msgs.at(-1).platformId)

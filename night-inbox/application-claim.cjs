@@ -51,6 +51,6 @@ function confirm(p,q,catalog,now=Date.now()){
  const pt='Conferi no TikTok Shop que seu pedido da escada de '+sku+' está em análise. 😊'
  const zh='我在 TikTok Shop 核实了，你的 '+m[2]+' 米'+(m[1]==='BXG'?'不锈钢':'碳钢')+'梯样品申请正在审核。'
  return {action:'reply',reply:pt+(places?' Já anotei sua ideia de mostrar como ela ajuda na organização em casa e na sua loja.':'')+' A equipe avalia cada pedido manualmente.',
-  zh:zh+(places?' 已记下你用梯子展示家庭和店铺收纳的想法。':'')+' 每份申请都由团队人工审核。',reason:'已核准申请记录及当款 Brief，沿用已聊信息，不重复询问',verified}
+  zh:zh+(places?' 已记下你用梯子展示家庭和店铺收纳的想法。':'')+' 每份申请都由团队人工审核。',reason:'已核实申请记录及当款 Brief，沿用已聊信息，不重复询问',verified}
 }
 module.exports={reported,match,visible,confirm}

@@ -41,6 +41,19 @@ test('a patrol snapshot that only adds the repeated shop label keeps a complete 
  assert.equal(p.thread.full,true)
  assert.equal(p.thread.rows.at(-1).body,q)
  assert.equal(p.workflow.due,true)
+ const N=require('./next-action.cjs'),ledger=docs.get(path.join(engine,'seen.json'))
+ assert.deepEqual(N.queue([p],ledger,[]).map(j=>j.name),[n])
+ assert.equal(N.queue([p],{...ledger,x:{handle:n,status:'uncertain'}},[]).length,0)
+ assert.equal(N.queue([p],ledger,[n]).length,0)
+ for(const change of [{selected:false},{draft:true},{failed:true},{name:'another'}]){
+  docs.set(file('local-history'),{snapshots:{[n]:{...snap,...change}}})
+  assert.equal(current().workflow.due,false)
+ }
+ docs.set(file('local-history'),{snapshots:{[n]:snap}})
+ const receipt=ledger.sent
+ ledger.sent={...receipt,reply:'Different receipt'}
+ assert.equal(current().workflow.due,false)
+ ledger.sent=receipt
  const last=messages.at(-1)
  for(const change of [{body:'SHOP NAME\nOutro assunto\n'+q},{body:'UNKNOWN\n'+q},{platformTime:'Jan 2, 9:02 AM'},{image:true},{side:'in'}]){
   snap.messages=[...messages.slice(0,-1),{...last,...change}]

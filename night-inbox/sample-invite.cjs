@@ -9,6 +9,7 @@ const ended=/\b(?:expir\w+|prazo (?:acabou|encerrou|venceu)|tempo (?:acabou|venc
 const renewal=/\b(?:novo pedido|nova solicitacao|novo envio|pedir (?:outra|novamente|de novo)|solicitar (?:novamente|de novo)|peca (?:outra|novamente|de novo)|solicite (?:outra|novamente|de novo))\b/
 function guided(body){
  const s=fold(body)
+ if(/(?:fazer um novo pedido|fazer uma nova solicitacao|pedir de novo|pedir novamente).{0,80}(?:amostra|convite|pagina)/.test(s))return true
  if(/(?:amostra|convite|pagina).{0,120}(?:fazer um novo pedido|fazer uma nova solicitacao|pedir de novo|pedir novamente)/.test(s))return true
  return /(?:\b(?:solicite|peca|pode(?:m)? (?:pedir|solicitar|fazer o pedido)|consegue (?:pedir|solicitar)|tente (?:pedir|solicitar)|toque|clique|selecione)\b.{0,76}(?:amostra|pedido|convite|produto|por la)|amostra.{0,100}\b(?:solicite|peca|solicitar|pedir|fazer o pedido|faca o pedido|tocar|clicar|selecione|toque|clique)\b|(?:convite|pagina do produto).{0,60}(?:faca o pedido|pode solicitar|pode pedir|solicite|peca uma))/.test(s)
 }
@@ -88,4 +89,39 @@ function action(p,q,now=Date.now(),options={}){
  }
  return {action:'reply',sampleStep:x.kind,step:renew?'引导过期重申':'引导免费申请',reason:renew?'平台已核当款过期，未发现新申请':'合作意愿明确，免费样品全部页未查到申请，首次说明入口',reply,zh}
 }
-module.exports={proof,intent,action,guided}
+// Only changed inbound turns reach this function. Gather proofs in a single sample-tab
+// session, then evaluate the saved conversation. No search or retry of historic leads.
+function stage(people,state,{lookup,stop=()=>false,now}={}){
+ const byName=new Map(),prior=new Map(),blocked=new Set()
+ for(const p of people)if(p?.n&&p.thread?.rows?.at(-1)?.side==='in'){
+  byName.set(p.n,p);prior.set(p.n,[])
+ }
+ if(!byName.size||stop())return new Map()
+ for(const v of Object.values(state)){
+  if(!byName.has(v?.handle))continue
+  if(['pending','uncertain'].includes(v.status))blocked.add(v.handle)
+  if(v.status==='sent'&&v.reply)prior.get(v.handle).push(v.reply)
+ }
+ const result=new Map()
+ for(const [n,p] of byName)if(!blocked.has(n)&&intent(p,{prior:prior.get(n)}))result.set(n,{reason:'lookup-unverified'})
+ if(!result.size)return result
+ const found=new Map()
+ try{
+  const search=lookup||require('./sample-lookup.cjs').lookupOwned
+  search([...result.keys()],stop,q=>{
+   if(!result.has(q?.n))return
+   found.set(q.n,found.has(q.n)?null:q)
+  })
+ }catch{
+  // The search may have timed out or an operator may have taken over the tab.
+  // Do not auto-invite from a stale or incomplete session.
+  return result
+ }
+ for(const [n,q] of found){
+  if(!q)continue
+  const a=action(byName.get(n),q,now??Date.now(),{prior:prior.get(n)})
+  result.set(n,a?{action:a,lookup:q}:{reason:q.hit?'application-on-file':'lookup-unverified',lookup:q})
+ }
+ return result
+}
+module.exports={proof,intent,action,guided,stage}

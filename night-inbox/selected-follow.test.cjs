@@ -40,7 +40,23 @@ test('stop on a new reply, changed order, incomplete thread, missing or uncertai
   assert.ok(!m.recheck(p,x,state,now),String(change))
  }
 })
-test('cached media and a signed URL for the same bytes share an anchor, different media blocks',()=>{
+test('ignore only the floating price on a prior store invitation, not its product or creator statements',()=>{
+ const {p,state,d,now}=scenario(),card=p.thread.rows[0]
+ card.pics=['https://example.invalid/cover']
+ card.body='test_one Oi! Somos da ANBIUX '+card.body+'\nEscada modelo A\n免费样品\nR$ 111,00'
+ const x=mod().prepare(p,state,d,now)
+ assert.ok(x)
+ card.body=card.body.replace('111,00','120,00')
+ assert.ok(mod().recheck(p,x,state,now))
+ card.body=card.body.replace('modelo A','modelo B')
+ assert.ok(!mod().recheck(p,x,state,now))
+ p.thread.rows[1].body='Preciso de R$ 100,00'
+ const changed=mod().prepare(p,state,d,now)
+ assert.ok(changed)
+ p.thread.rows[1].body='Preciso de R$ 125,00'
+ assert.ok(!mod().recheck(p,changed,state,now))
+})
+test('cached media and a signed URL for the same source share an anchor, different media blocks',()=>{
  const {p,state,d,now}=scenario(),link='https://sample.invalid/files/screen.jpg'
  const id=require('node:crypto').createHash('sha256').update(link).digest('hex')
  p.thread.rows[1].pics=['/chat-media/'+id]

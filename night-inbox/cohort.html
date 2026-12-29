@@ -42,11 +42,12 @@ const btn=(text,s,cls='')=>'<button type="button" class="src '+cls+'" data-tip="
 const labels=['申请','交流','型号','Brief','拍法','无冲突'],types=['全部','建议通过','待补证据','待补流程','履约复盘','未匹配申请','当款结束','规则冲突'].filter(t=>t==='全部'||t==='建议通过'||d.summary.counts[t])
 const motion=el=>{if(el.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{opacity:.4,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:190,easing:'ease-out'})}
 if(local)$('back').hidden=true
-$('sub').textContent=d.rows.length+' 位达人 · 原批次 '+d.summary.sent+' 条回执 · '+d.summary.applications+' 份待审申请 · 只读'
+const newPending=d.rows.filter(p=>p.audit?.checkedAt).length
+$('sub').textContent=d.rows.length+' 位达人 · 原批次 '+d.summary.sent+' 条回执 · 初核 '+d.summary.applications+' 份待审申请'+(newPending?' · 后续新增 '+newPending+' 份':'')+' · 只读'
 $('stamp').textContent='复核于 '+date(d.at)
 $('stamp').dataset.tip='北京时间。回执窗口 '+date(d.begin)+' 至 '+date(d.end)+'。待审核清单 '+date(d.pendingAt)+'，履约清单 '+date(d.activeAt)+'。'
 let filter='全部',pin=null,target=null,timer
-const categories={follow:'本次复核',sent:'已发送',hold:'未再发',empty:'未查到申请',expired:'已过期',guided:'已发指引',deferred:'暂不引导'}
+const categories={follow:'本次复核',sent:'已发送',hold:'未再发',empty:'初核未查到',expired:'已过期',guided:'已发指引',deferred:'暂不引导'}
 const contactNames={first:'已发申请指引',renew:'已发重申指引',prior:'此前已引导',wait:'等待答复'}
 const guided=p=>['first','renew'].includes(p.audit?.contact)
 const deferred=p=>['wait','prior'].includes(p.audit?.contact)
@@ -87,7 +88,7 @@ function drawReasons(){
  }
  for(const el of nav.children)el.setAttribute('aria-pressed',String(el.dataset.reason===reason))
 }
-const matchesAudit=(p,m)=>!!p.audit&&(m==='follow'||m==='sent'&&guided(p)||m==='hold'&&(deferred(p)||p.audit.status==='不重问')||m==='guided'&&guided(p)||m==='deferred'&&deferred(p)||p.audit.status===categories[m])
+const matchesAudit=(p,m)=>!!p.audit&&(m==='follow'||m==='sent'&&guided(p)||m==='hold'&&(deferred(p)||p.audit.status==='不重问')||m==='guided'&&guided(p)||m==='deferred'&&deferred(p)||p.audit.status===(m==='empty'?'未查到申请':categories[m]))
 const source=p=>!p.audit?'':(p.audit.status==='已发送'?'平台发送回执、会话回读及本地台账一致':p.audit.status==='不重问'?'上次会话已问过或等待新进展':p.audit.status==='已过期'?'免费样品全部页明确显示已过期，原申请编号与商品核对一致':'免费样品全部页按账号搜索返回空列表。仅说明核查时未查到记录')+' · '+date(p.audit.at)+(guided(p)?'。已发送并回读 · '+date(p.audit.contactAt):deferred(p)?'。本轮没有发送，'+contactNames[p.audit.contact]:'')
 if(d.rows.some(p=>p.audit)){
  $('audit').hidden=false
@@ -104,7 +105,7 @@ selectMode(location.hash.slice(1))
 const count=t=>t==='全部'?d.rows.length:d.summary.counts[t]||0
 $('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+(t===gap&&d.rows.some(r=>r.group===gap&&r.audit)?'原未匹配':t)+'<b>'+count(t)+'</b></button>').join('')
 function detail(p){
- const sample='平台申请 · '+date(d.pendingAt),chat='已回读会话 · '+date(p.threadAt)
+ const sample='平台申请 · '+date(p.audit?.checkedAt||d.pendingAt),chat='已回读会话 · '+date(p.threadAt)
  const official='联盟详情 · '+date(p.detailAt)
  const num=x=>typeof x==='number'?x.toLocaleString('zh-CN'):x??'待核'
  let s='<div class="metric">'+btn('粉丝 '+num(p.fans),p.detailAt?official:'平台达人或申请资料')+btn('带货均播 '+num(p.avg),p.avg==null?'没有可核实带货均播，不用普通播放量替代':official)+btn('预计发布率 '+(p.rate==null?'待核':p.rate+'%'),p.rate==null?'缺少该项，不按零处理':official,p.rate!=null&&p.rate<30?'chip warn':'')+btn('会话依据',chat+' · '+p.receipts+' 条回执'+(p.sourceAt?.length?' · 相关消息序号 '+p.sourceAt.join('、'):'')+(p.latest?' · 有后续来信':''))+
@@ -139,6 +140,14 @@ function draw(){
    const status=p.audit.status,mark=document.createElement('span')
    mark.textContent=p.audit.historical?'此前已发':contactNames[p.audit.contact]||status;mark.className='auditMark'+(status==='已过期'?' expired':'')
    mark.dataset.tip=source(p)
+   if(p.audit.respondedAt){
+    mark.textContent='已回新来信'
+    mark.dataset.tip+='。新来信已回读 · '+date(p.audit.respondedAt)
+    if(p.audit.checkedAt){
+     el.querySelector('.tag').textContent='已转待审'
+     el.querySelector('.fact').dataset.tip='平台待审申请 · '+date(p.audit.checkedAt)+'。会话回读 · '+date(p.audit.respondedAt)
+    }
+   }
    if(!p.sku.length&&!p.active.length&&!p.audit.historical){
     const tag=el.querySelector('.tag')
     tag.textContent=status==='已过期'?'申请已过期':p.product||status

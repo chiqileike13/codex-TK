@@ -77,6 +77,23 @@ function history(p,audit,records,seen){
  if(p.thread.rows.filter(row=>row.side==='out'&&row.body===r.pt).length!==1)return
  return {status:'已发送',at,historical:true}
 }
+// Keep the original batch and its denominators. Only replace the live
+// description if there is a second, distinct, reconciled outbound receipt.
+function afterContact(original,p,record,seen,claim){
+ if(original.n!==p.n||record.handle!==p.n||original.group!=='未匹配申请'||
+    !(Date.parse(record.at)>Date.parse(original.audit?.contactAt))||
+    !history(p,{status:'已发送',at:record.at},[record],seen)||!record.direction||p.inboxPreview)return
+ const last=p.thread.rows.findLast(x=>['in','out'].includes(x.side))
+ if(last?.side!=='out'||last.body!==record.pt)return
+ if(p.samples.length&&(!claim?.application||claim.n!==p.n||p.samples.length!==1||
+    !p.samples.some(s=>s.application===claim.application&&s.stage==='待审核'&&s.sku===claim.sku&&s.pid===claim.pid)))return
+ const current=project(p)
+ if(p.samples.length&&!current.sku.some(t=>t.application===claim.application))return
+ const sku=current.sku[0]
+ return {...original,sku:current.sku,threadAt:current.threadAt,last:current.last,sourceAt:[current.last],
+  next:sku?current.next:'等待新进展',memo:(sku?sku.sku+' · ':'')+record.direction,latest:false,
+  audit:{...original.audit,respondedAt:record.at,checkedAt:sku?claim.at:undefined}}
+}
 function load(file){
  const c=require('./inbox.cjs'),P=require('./panel-data.cjs')
  if(!/^[a-zA-Z0-9_-]+\.json$/.test(file))throw Error('batch filename')
@@ -127,5 +144,5 @@ function run(file){
  c.atomic(state,{key,...data,progress:progress.rows})
  return summary
 }
-module.exports={steps,receipts,verify,anchor,project,load,run,history}
+module.exports={steps,receipts,verify,anchor,project,load,run,history,afterContact}
 if(require.main===module)console.log(JSON.stringify(run(process.argv[2])))

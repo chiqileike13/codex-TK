@@ -298,7 +298,9 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   const part='follow:'+sr.digest([n,last.body]),expected=sr.plan(cfg,n,a,part),k='follow-'+expected.id
   if(state[k]){r.status='seen';r.reason='本周期已有跟进记录';continue}
   r.id=k;r.progressStep=quick.step;r.dispatch='local';r.status='queued'
-  jobs.push({r,n,k,sig:signature(m),item:{mayInvite:false},current,expected,remember:()=>{},quick,guide:advances?quick.guide:undefined})
+  const sampleStep=advances&&job.d?.kind==='application'&&quick.sampleStep
+  if(sampleStep){r.sampleStep=sampleStep;r.replyZh=quick.zh;r.sampleAt=job.d.lookup.at}
+  jobs.push({r,n,k,sig:signature(m),item:{mayInvite:!!sampleStep},current,expected,remember:()=>{},quick,guide:advances?quick.guide:undefined})
   continue
  }
  if(last.side==='out'){
@@ -561,6 +563,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
    if(followOnly)state[k].parentReply=followJobs.get(n)?.prior.reply
   }
  }
+ if(r.sampleStep){state[k].sampleStep=r.sampleStep;state[k].sampleAt=r.sampleAt}
  if(guide&&pt!==ans.reply)r.briefUrl=guide.url; r.intent=state[k].intent;r.reply=pt;r.status='pending'
  r.attempt=new Date();save();check(sr.owns(lock)&&sr.owns(approvalLock)&&!held(n),'lock-lost');try{br.send()}catch(e){r.clickError=sr.category(e.message)}
  }finally{sr.release(approvalLock)}

@@ -2,6 +2,26 @@
 const {test}=require('node:test'),a=require('node:assert/strict')
 const run=()=>require('./cohort-followup.cjs')
 const at='2026-01-01T01:10:00Z',n='test.example'
+test('keep search findings and communication outcomes separate, verify recipient, kind, lookup and actual delivery',()=>{
+ const q={n,at,tab:'全部',empty:true,loaded:true,hit:false,candidates:0}
+ const state={one:{handle:n,reply:'Pode solicitar a amostra grátis pelo convite.',status:'sent'}}
+ const e={id:'one',name:n,status:'sent',sampleStep:'first',sampleAt:at,attempt:at,reply:state.one.reply,verified:true,threadSynced:true}
+ const p={n,samples:[],thread:{n,full:true,rows:[{side:'in',body:'Topo'},{side:'out',body:e.reply}]}}
+ const old={product:'沟通合作',memo:'有意愿',audit:{status:'未查到申请'}}
+ const good={key:require('./cohort-review.cjs').anchor(p),next:'等平台申请',memo:'已说明入口',result:'first'}
+ const check=(event=e,d=good)=>run().applications([p],{[n]:old},{[n]:q},[],[],event?[event]:[],state,{[n]:d})[n]
+ a.equal(check().audit.status,'未查到申请')
+ a.equal(check().audit.contact,'first')
+ a.equal(check().audit.at,at)
+ for(const event of [null,{...e,sampleStep:'renew'},{...e,sampleAt:'unknown'},{...e,verified:false},{...e,name:'second'}])a.throws(()=>check(event))
+ a.throws(()=>check(e,{...good,key:'stale'}))
+ a.throws(()=>check(e,{...good,result:'wait'}))
+ a.throws(()=>check(null,{...good,result:'wait'}))
+ old.key=good.key
+ a.equal(check(null,{...good,result:'prior'}).audit.contact,'prior')
+ p.samples.push({stage:'待审核'})
+ a.throws(()=>check(null,{...good,result:'prior'}))
+})
 test('a simple lookup gap is not evidence of missing applications or rejection',()=>{
  const x={n,at,tab:'全部',empty:true,loaded:true,hit:false,candidates:0}
  a.equal(run().sample(n,x).status,'未查到申请')

@@ -399,7 +399,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  if(canReview&&request?.reason==='lookup-unverified'){
   r.status='read-error';r.error='sample-lookup-incomplete';r.reason='申请状态未读全，保留来信下轮复核';continue
  }
- if(canReview&&current&&request?.action&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
+ if(canReview&&current&&request?.action?.action==='reply'&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
   const quick=request.action
   r.sampleStep=quick.sampleStep;r.progressStep=quick.step;r.sampleAt=request.lookup.at;r.replyZh=quick.zh
   r.dispatch='local';r.status='queued'
@@ -524,7 +524,8 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const quick=cfg.draftPolicy==='offline'&&suggested?.action==='reply'?undefined:next.dispatch(suggested,guide,valid)
  if(quick?.zh)r.replyZh=quick.zh
  r.dispatch=quick?'local':'semantic'
- r.status='queued';jobs.push({r,n,k,sig,item,evidence,guide,expected:sr.plan(cfg,n,a),remember,quick,current})
+ const supplement=canReview&&request?.action?.combine&&!item.applied&&!statusQuestion&&!receiving&&!r.progressStep&&!policy?.service&&!r.guideError?request:null
+ r.status='queued';jobs.push({r,n,k,sig,item,evidence,guide,expected:sr.plan(cfg,n,a),remember,quick,current,supplement})
  }catch(e){r.status='read-error';r.error=e.message}finally{r.end=new Date();if(r.error||report.events.length%10===0||Date.now()-checkpoint>=5000)save(!r.cached)}
  }
  if(!send)return
@@ -552,7 +553,19 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  for(const [i,{r,n,k,sig,item,remember}] of group.entries()){
  if(!answers[i])continue
  const job=group[i],current=job.current
- const ans=answers[i],guide=job.guide,pt=ans.action==='reply'?guides.attach(ans.reply,guide,valid):ans.reply,draftHash=sr.digest(pt||'');if(!group[i].quick)r.modelCall=report.usage.length
+ const ans=answers[i],guide=job.guide
+ let pt=ans.action==='reply'?guides.attach(ans.reply,guide,valid):ans.reply
+ const extra=job.supplement
+ if(extra&&ans.action==='reply'&&pt&&guides.safe(pt,guide,valid)&&!job.quick?.official){
+  const joined=invite.combine(current,extra.lookup,extra.action,ans.reply)
+  const ready=joined&&guides.attach(joined,guide,valid)
+  if(ready&&guides.safe(ready,guide,valid)&&!ext.unsafeReply(ready)){
+   pt=ready;item.mayInvite=true;job.applicationLookup=extra.lookup;job.applicationPlan=extra.action
+   r.sampleStep=extra.action.sampleStep;r.sampleAt=extra.lookup.at;r.sampleInstructionZh=extra.action.zh
+   if(r.replyZh)r.replyZh+=' '+extra.action.zh
+  }
+ }
+ const draftHash=sr.digest(pt||'');if(!group[i].quick)r.modelCall=report.usage.length
  r.reason=String(ans.reason||'').slice(0,80);if(!r.reason&&ans.action==='skip')r.reason='无新增业务问题，按上下文收口'
  const trusted=job.quick?.official===true&&job.quick===ans
  const safeBody=()=>trusted?next.safe(pt,current,job.quick,valid):!!pt&&guides.safe(pt,guide,valid)&&!ext.unsafeReply(pt)
@@ -567,7 +580,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  try{
  if(held(n)){r.status='held';continue}
- if(job.applicationLookup&&!invite.validated(current,job.applicationLookup,job.quick)){r.status='changed';r.reason='样品核查过期或会话变化，重新核对';continue}
+ if(job.applicationLookup&&!invite.validated(current,job.applicationLookup,job.applicationPlan||job.quick)){r.status='changed';r.reason='样品核查过期或会话变化，重新核对';continue}
  if(advances&&(!followJobs.has(n)||!require('./selected-follow.cjs').recheck(current,followJobs.get(n),state))){r.status='changed';r.reason='当款信息已变，未发送';continue}
  if(job.quick?.track&&current?.tracks.some(t=>t.id===job.quick.track&&t.expiresAt<=Date.now())){r.status='changed';r.reason='当款申请已到期，重新核对';continue}
  if(Date.now()-blockStart>(night?510000:1440000)){report.error='time-budget';break}

@@ -48,6 +48,9 @@ function facts(p,t,now=Date.now()){
 }
 function canAsk(p,t,f){
  if(!f?.complete||!O.eligible(t)||f.related.length||t.routes.length||t.recommended||t.values.已核作品||t.values.已核最佳视频||t.values.已核战绩||p.works?.length||p.salesShots?.length)return false
+ if(family(t)==='梯子'&&msgs(p).some(r=>r.side==='out'
+  ?/numeros de venda|quant[oa]s? (?:unidades|escadas)|vendeu.{0,45}\?|print.{0,40}venda/.test(fold(r.body))
+  :/\b(?:vendi|vendemos|venderam) (?:mais de |umas? )?\d+\b|\b\d+ (?:escadas?|vendas?|unidades?)\b/.test(fold(r.body))))return false
  return !msgs(p).some(r=>r.side==='in'?r.image||r.pics?.length||/https?:|tiktok\.com|\[图片/i.test(r.body):
   /(?:mand|envi|compartilh|pass|mostr).{0,50}(?:link|print|video seu|seu video|resultado|exemplo)|(?:ja|tem|teria|possui).{0,35}(?:video|vendeu|venda|divulgou|gravou).{0,60}\?|quant[oa]s? (?:pedidos|vendas)|melhor video|mais curtidas|outro produto.{0,45}\?/i.test(fold(r.body)))
 }
@@ -61,7 +64,9 @@ function official(p,t,now,exampleId,spotlight){
  const feedback=f.complete&&items.length&&!items.some(v=>out.includes(v.id))&&!/videos de vendas em destaque|conferi seu top|revisei seu top/.test(out)
  const ask=canAsk(p,t,f)
  const other=t.values.无同类视频===true
- let question=ask?other?'Pode me enviar o link de um vídeo seu de outro produto?':'Tem vídeo de '+kind(t)+' ou dados de vendas desse tipo para compartilhar?':''
+ const extension=ask&&!other&&family(t)==='梯子'&&msgs(p).some(r=>r.side==='in'&&
+   /\bja vendo (?:a |as )?(?:escadas? )?extensivas?\b/.test(fold(r.body))&&!/\bnao\b|\?/.test(fold(r.body)))
+ let question=ask?extension?'Pode mandar só os números de vendas da extensiva?':other?'Pode me enviar o link de um vídeo seu de outro produto?':'Tem vídeo de '+kind(t)+' ou dados de vendas desse tipo para compartilhar?':''
  const best=feedback&&items.slice().sort((a,b)=>b.likeCount-a.likeCount)[0]
  const fmt=v=>v.toLocaleString('pt-BR')
  const lines=feedback?items.map(v=>v.pt+' '+fmt(v.plays)+'/'+fmt(v.likeCount)+' '+v.url):[]
@@ -108,7 +113,7 @@ function official(p,t,now,exampleId,spotlight){
   reply='A pedido da supervisão, conferi seu perfil para '+label(t)+'. Taxa estimada de publicação no TikTok Shop: '+String(rate).replace('.',',')+'%. É uma estimativa da plataforma e seguimos com a análise. 😊'
  }
  if(reply.length>390&&feedback&&question){
-  const compact=other?'Pode mandar um link de outro vídeo seu?':'Tem vídeo ou vendas de '+kind(t)+'?'
+  const compact=extension?question:other?'Pode mandar um link de outro vídeo seu?':'Tem vídeo ou vendas de '+kind(t)+'?'
   const head='A pedido da supervisão, vi seu top (views/curtidas):'
   const peak=best.likeCount>0&&items.filter(v=>v.likeCount===best.likeCount).length===1
   const compactNote=peak?'O '+best.commerceRank+'º se destacou!':''
@@ -120,7 +125,7 @@ function official(p,t,now,exampleId,spotlight){
  if(reply.length>390&&feedback)reply=join(lead,...lines,note)
  if(reply.length>390&&feedback)reply=join('Top (views/curtidas):',...lines,'Destaque: '+best.pt+'.')
  if(reply.length>390||!reply)return
- const step=question&&reply.endsWith(question)?(other?'索取本人作品':'询问同类经历'):feedback?'反馈官方电商数据':'提醒预计发布率'
+ const step=question&&reply.endsWith(question)?(extension?'补同类成交数据':other?'索取本人作品':'询问同类经历'):feedback?'反馈官方电商数据':'提醒预计发布率'
  return say(step,reply,{track:t.id,official:true,officialChecked:f.complete,urls:feedback?items.map(v=>v.url):[],notice:!!rateText&&reply.includes('Taxa estimada'),finishFeedback:!!(feedback&&(notice&&!reply.includes('Taxa estimada')||question&&!reply.endsWith(question)))})
 }
 function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={}){

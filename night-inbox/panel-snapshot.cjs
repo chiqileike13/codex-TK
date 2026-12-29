@@ -4,6 +4,8 @@ function snapshot(data,engine,template,out){
  const marker='refresh();setInterval(refresh,8000)'
  if(template.split(marker).length!==2)throw Error('snapshot template changed')
  data.job='';data.inbox={counts:data.inbox.counts}
+ const report=path.join(engine,'cohort-review.html'),cohort=path.join(engine,'panel-cohort.json')
+ if(fs.existsSync(report)&&fs.existsSync(cohort))data.batchReview=JSON.parse(fs.readFileSync(cohort,'utf8')).summary
  const ids=new Map(),files=new Map(),media=[]
  let missing=0
  function asset(file,type='jpeg'){

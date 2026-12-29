@@ -679,10 +679,25 @@ function paintPanelSection(el,html,last){
 }
 
 function render(){
+ if(d.batchReview?.people){
+  let link=$('batchReview')
+  if(!link){
+   link=document.createElement('a')
+   link.id='batchReview'
+   link.style.cssText='border:1px solid #c9e3e1;background:#eff9f6;color:#08695f;border-radius:9px;font-weight:600;padding:6px 11px;white-space:nowrap'
+   link.href=window.SNAPSHOT?'./nightly/engine/cohort-review.html':'/cohort'
+   $('stamp').before(link)
+  }
+  link.textContent='本批复核 · '+d.batchReview.people+' 人'
+ }
  hydratePending(d)
  reconcileEvidence(d)
  d.people=d.people.map(p=>({...p,orders:p.orders.filter(o=>o.status!=="不符合条件")}))
  personIndex=new Map(d.people.map(p=>[p.n,p]))
+ if(location.hash.startsWith('#creator=')&&!window.SNAPSHOT&&firstOpen){
+  const handle=location.hash.slice(9)
+  if(personIndex.has(handle))queueMicrotask(()=>show(handle))
+ }
  const pp=d.people,ss=pp.flatMap(p=>p.samples),oo=pp.flatMap(p=>p.orders)
  const rep=d.report||{},num=n=>'<b class="summaryNum">'+esc(n??'—')+'</b>'
  const pending=pp.filter(p=>p.stages.includes('待审核')).sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||Number(!!b.priorityEvidence)-Number(!!a.priorityEvidence)),names=xs=>xs.map(p=>p.n)

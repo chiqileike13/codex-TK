@@ -128,6 +128,10 @@ http.createServer(async(req,res)=>{
  const send=(c,x,m='application/json')=>{res.writeHead(c,{'Content-Type':m+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' https://*.tiktokcdn.com https://*.ibyteimg.com https://*.tiktokcdn-us.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"});res.end(typeof x==='string'?x:JSON.stringify(x))}
  try{
  if(req.headers.host!==host)return send(403,{})
+ if(req.method==='GET'&&req.url==='/cohort'){
+  const f=path.join(engine,'cohort-review.html')
+  return fs.existsSync(f)?send(200,fs.readFileSync(f,'utf8'),'text/html'):send(404,{})
+ }
  if(req.method==='GET'&&req.url==='/draft-review'){
  const f=path.join(engine,'review-1223.html')
  return fs.existsSync(f)?send(200,fs.readFileSync(f,'utf8'),'text/html'):send(404,{})
@@ -152,6 +156,7 @@ http.createServer(async(req,res)=>{
  const offline=req.url==='/local-data'
  if(!offline&&controls.backgroundAllowed()){checkSamples();if(!checking&&Date.now()-last>60000&&!job&&!occupied()){last=Date.now();run('messages',false)}}
  const view=build()
+ if(fs.existsSync(path.join(engine,'cohort-review.html')))view.batchReview=data('cohort',{}).summary
  if(offline){
   const audit=data('five-review',{})
   for(const p of view.people){

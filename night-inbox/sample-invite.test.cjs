@@ -9,6 +9,21 @@ const person=(...rows)=>({n,workflow:{},samples:[],tracks:[],thread:{n,full:true
 const title='Escada Dobrável 3,9 m Aço carbono'
 const expired={...q,hit:true,stage:'已过期',title,candidates:1,empty:false}
 const card=inb('免费样品申请\n已取消\n免费样品\n'+title)
+test('a first ladder video is different from declining the ladder or an application',()=>{
+ const m=mod(),scene=inb('Do lado da minha casa'),yesUse=inb('Eu usaria sim'),need=inb('Só que não tenho essa escada')
+ const ask=out('Você já gravou algum vídeo de vendas com outro modelo de escada? Se tiver, pode me mostrar por aqui?')
+ const reply=inb('Ainda não'),p=person(scene,yesUse,need,ask,inb('Bom dia'),reply)
+ const action=m.action(p,q,now)
+ a.equal(action?.sampleStep,'first')
+ a.match(action.reply,/ao lado da sua casa/)
+ a.equal(m.validated(p,q,action,now),true)
+ a.equal(m.action(p,{...q,hit:true,empty:false,candidates:1,stage:'待审核'},now),undefined)
+ a.equal(m.action(p,q,now,{prior:['Pode solicitar uma amostra pelo convite.']}),undefined)
+ for(const x of [person(scene,need,ask,reply),person(scene,yesUse,need,out('Já fez o pedido da escada?'),reply),
+  person(scene,yesUse,need,ask,inb('Ainda não. Quanto vocês pagam?')),person(scene,yesUse,need,ask,inb('Ainda não quero.')),
+  person(scene,yesUse,need,inb('Já solicitei'),ask,reply),person(scene,yesUse,need,ask,{...reply,pics:['x']}),
+  person(scene,yesUse,need,ask,inb('Não quero mais'),reply)])a.equal(m.action(x,q,now),undefined)
+})
 test('only changed willing inbound actors are looked up in the current slot, honour receipts and stop time',()=>{
  const one=person(inb('Topo sim')),m=mod(),checked=[]
  const lookup=(keys,stop,row)=>{a.equal(stop(),false);checked.push(...keys);row(q)}

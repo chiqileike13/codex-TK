@@ -25,8 +25,31 @@ function fixture(){
   './panel-sync.cjs':{file},fs:fakeFs}[n]||require(n))
  const m={exports:{}}
  new Function('require','module',fs.readFileSync(path.join(__dirname,'panel-data.cjs'),'utf8'))(load,m)
- return {build:m.exports.build,reads}
+ return {build:m.exports.build,reads,docs,engine,file}
 }
+test('a patrol snapshot that only adds the repeated shop label keeps a complete waiting conversation eligible for the 48h recheck',()=>{
+ const {build,docs,engine,file}=fixture()
+ const n='waiting_person',at='2026-01-02T14:00:00Z',q='Que tal mostrar a escada de inox aberta e depois recolhida?'
+ const rows=[{side:'out',body:'Olá!'}, {side:'in',body:'Bom dia',time:'Jan 1, 7:15 AM'}, {side:'out',body:q,time:'Jan 1, 9:02 AM'}]
+ docs.set(path.join(engine,'threads',n+'.json'),{n,at,rows,full:true})
+ docs.set(path.join(engine,'seen.json'),{sent:{handle:n,status:'sent',reply:q,at:'2026-01-01T12:02:21Z'}})
+ const messages=rows.map(r=>({side:r.side,body:r.side==='out'?'SHOP NAME\n'+r.body:r.body,platformTime:r.time}))
+ const snap={name:n,at:'2026-01-02T14:00:01Z',selected:true,draft:false,failed:false,messages}
+ docs.set(file('local-history'),{snapshots:{[n]:snap}})
+ const current=()=>build({names:[n]}).people[0]
+ const p=current()
+ assert.equal(p.thread.full,true)
+ assert.equal(p.thread.rows.at(-1).body,q)
+ assert.equal(p.workflow.due,true)
+ const last=messages.at(-1)
+ for(const change of [{body:'SHOP NAME\nOutro assunto\n'+q},{body:'UNKNOWN\n'+q},{platformTime:'Jan 2, 9:02 AM'},{image:true},{side:'in'}]){
+  snap.messages=[...messages.slice(0,-1),{...last,...change}]
+  assert.equal(current().workflow.due,false)
+ }
+ snap.messages=[...messages,{side:'in',body:'Sim!'}]
+ assert.equal(current().thread.rows.at(-1).body,'Sim!')
+ assert.equal(current().workflow.due,false)
+})
 test('scoped view uses exact deduplicated accounts, keeps product and sibling safeguards, skips raw histories',()=>{
  const {build,reads}=fixture()
  const full=build().people.find(x=>x.n==='secondary')

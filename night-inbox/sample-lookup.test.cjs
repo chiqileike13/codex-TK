@@ -51,6 +51,17 @@ test('fuzzy matches cannot transfer a status or applicant',()=>{
  a.ok(!mod().resolve(n,{...x,candidates:[n],details:''}))
  a.ok(!mod().resolve(n,{...x,details:'Escada\n已取消'}).stage.includes('过期'))
 })
+test('a pending countdown is not the product, and only an exact pending record may provide identifiers',()=>{
+ const title='Escada de inox 3,8 m',deadline='剩余 6 天'
+ const x={...empty,empty:false,candidates:[n],details:'商品\n'+title+'\n'+deadline+'\n待审核',title:deadline}
+ const m=mod(),item={title,id:'1234567891234567',pid:'1234567891234568',skuId:'1234567891234569',status:10}
+ const group={n,items:[item],ids:[item.id],count:1,more:false}
+ a.equal(m.resolve(n,x).title,title)
+ a.equal(m.resolve(n,{...x,group}).application,item.id)
+ for(const bad of [{n:'other'},{more:true},{count:2},{ids:[]},{items:[{...item,status:20}]},{items:[{...item,title:'Escada 5 m'}]}])a.equal(m.resolve(n,{...x,group:{...group,...bad}}).application,undefined)
+ a.ok(!m.resolve(n,{...x,details:'剩余 6 天\n待审核'}).title)
+ a.ok(!m.resolve(n,{...x,details:'Escada 1\n待审核\nEscada 2\n已取消'}).title)
+})
 test('resume from the same sample snapshot, skip completed lookups and current applicants',()=>{
  const names=[n,'second','third'],scope=[{n,group:'未匹配申请'},{n:'second',group:'未匹配申请'},{n:'third',group:'未匹配申请'}]
  const base={gaps:names,groups:scope}

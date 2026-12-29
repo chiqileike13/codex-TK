@@ -8,6 +8,28 @@ test('waits for asynchronous tab and search cleanup without clearing another que
  a.throws(()=>mod().settle(()=>({tab:'全部',q:'',busy:true}),()=>{},'全部',''))
 })
 const empty={n,q:n,tab:'全部',loaded:true,candidates:[],empty:true,busy:false,filtered:false,error:false}
+test('patrol reuses the current lock and restores the original tab even on ambiguous results',()=>{
+ for(const broken of [false,true]){
+  let tab='待审核',query='',searches=0
+  const call=(m,k,old)=>{
+   if(m==='check')return {q:query,tab,busy:false,filtered:false}
+   if(m==='tab'){tab=k;return true}
+   if(m==='query'){a.equal(old,query);query=k;if(k)searches++;return true}
+   if(m==='read')return {...empty,loaded:!broken}
+  }
+  const rows=[],go=()=>mod().search([n],call,()=>{},()=>false,row=>rows.push(row))
+  if(broken)a.throws(go);else go()
+  a.equal(query,'');a.equal(tab,'待审核');a.equal(searches,1);a.equal(rows.length,broken?0:1)
+ }
+})
+test('skip an occupied sample search and do not take a new job at the end of a patrol',()=>{
+ let writes=0
+ const call=m=>{if(m==='check')return {q:'in use',tab:'全部',busy:false,filtered:false};writes++}
+ a.throws(()=>mod().search([n],call,()=>{},()=>false,()=>{}))
+ a.equal(writes,0)
+ mod().search([n],()=>{writes++},()=>{},()=>true,()=>{})
+ a.equal(writes,0)
+})
 test('default nickname, all channels and page size do not filter the list, operator filters still block',()=>{
  const field=(placeholder,value,select=true)=>({placeholder,value,select})
  const controls=[field('','达人昵称'),field('申请渠道','全部'),field('','50/页'),field('请选择','',false)]

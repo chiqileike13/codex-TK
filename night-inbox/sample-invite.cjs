@@ -55,6 +55,19 @@ function filming(recent,s,offer){
  }
  if(yes.test(s)&&video&&/\b(?:produtos?|comerciais|vendas|vendi|alicates?|ferramentas|eletrica)\b/.test(recent))return {combine:true}
 }
+// A short negative belongs to the preceding question. Require explicit
+// willingness and a location from this creator before explaining the sample.
+function firstLadderVideo(rows,recent){
+ if(!/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,! .]+)?ainda nao[.! ]*$/.test(recent))return
+ const i=rows.findLastIndex(r=>r.side==='out')
+ if(i<1)return
+ const ask=fold(rows[i].body)
+ if(!/^[^?]*\bja (?:gravou|fez) (?:algum |um )?video (?:de vendas )?(?:com |de |sobre )(?:outro modelo de |uma )?escadas?\?(?: se tiver,? pode me mostrar por aqui\?)?$/.test(ask))return
+ const older=rows.slice(0,i),before=older.slice(older.findLastIndex(r=>r.side==='out')+1).map(r=>fold(r.body))
+ if(!/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,! .]+)?(?:eu )?usaria sim[,!. ]+(?:so que |mas )?nao tenho (?:essa |a |uma )?escada[.! ]*$/.test(before.join(' ')))return
+ if(!older.some(r=>r.side==='in'&&/^(?:ao|do) lado da minha casa[.! ]*$/.test(fold(r.body))))return
+ return {intro:['Entendi, seria seu primeiro vídeo com uma escada! 😊 Gostei da ideia de gravar ao lado da sua casa. Você pode mostrar quanto espaço ela ocupa fechada e depois aberta.','明白了，这是你第一次拍梯子视频！😊 我喜欢你在家旁边拍摄的想法，可以对比一下梯子收拢和展开时占用的空间。']}
+}
 function intent(p,{selected=false,prior=[]}={}){
  if(!p?.n||!p.workflow||p.thread?.n!==p.n||!p.thread.full||p.thread.failed||p.thread.draft||p.reviewHold||p.draftOnly||
     p.workflow.conflict||p.workflow.declined||p.workflow.life||p.creative?.stage==='暂停联系'||p.samples?.length||
@@ -91,7 +104,7 @@ function intent(p,{selected=false,prior=[]}={}){
  const experience=/fornece amostra gratis/.test(s)&&/trabalhei.{0,20}escadas/.test(s)
  const request=/faco o video.{0,30}dia a dia/.test(s)&&/uso escada/.test(s)
  const mode=direct(recent),asks=mode==='asks'
- const context=!selected&&!mode&&category==='ladder'?filming(recent,s,offer):undefined
+ const context=!selected&&!mode&&category==='ladder'?firstLadderVideo(rows,recent)||filming(recent,s,offer):undefined
  if(!mode&&!context&&!yes.test(s)&&!(selected&&(scene||experience||request)))return
  if(!selected){
   // Never let the invitation replace a real question, attachment, negotiation or negative.

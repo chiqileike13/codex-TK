@@ -19,6 +19,10 @@ function check(ok){if(!ok)throw Error('样品申请ID、达人或状态不一致
 function decode(row,group){
  const qty=Number(row.at(-1).match(/(\d+)\s*条申请/)?.[1]||parseInt(row.at(-1)))
  check(row.length===9&&group&&/^[\w.]+$/.test(group.n)&&row[2].split('\n').includes(group.n)&&!group.more)
+ return verifyGroup(group,qty)
+}
+function verifyGroup(group,qty){
+ check(group&&/^[\w.]+$/.test(group.n)&&!group.more)
  const {n,items,ids}=group
  check(qty>0&&+group.count===qty&&ids?.length===qty&&items?.length===qty&&new Set(ids).size===qty)
  for(const it of items){
@@ -60,4 +64,4 @@ function withIndex(live,snapshot){
  })])
  return {...live,pendingIndex:{at:snapshot.at,products,groups}}
 }
-module.exports={capture,decode,verify,format,legacy,withIndex}
+module.exports={capture,decode,verifyGroup,verify,format,legacy,withIndex}

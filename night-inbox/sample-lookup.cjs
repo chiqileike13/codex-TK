@@ -10,13 +10,13 @@ function resolve(n,x){
  if(x.empty||x.candidates.filter(z=>z===n).length!==1||!x.details)return
  const labels=x.details.split('\n').map(s=>s.trim()).filter(s=>/^(已取消|已过期|已拒绝|待审核|待发货|已发货|处理中|已完成)$/.test(s))
  if(!labels.length)return
- const titles=x.details.split('\n').map(t=>t.trim()).filter(t=>/^(?:Kit|Capa|Smart |Escada|Case |Protetor)\b/i.test(t))
+ const titles=x.details.split('\n').map(t=>t.trim()).filter(t=>/^(?:Kit|Capa|Smart|Escada|Case|Protetor)\b/i.test(t))
  const title=labels.length===1&&titles.length===1?titles[0]:undefined
  const row={...base,hit:true,empty:false,stage:labels.length===1?labels[0]:'多份记录待核',title}
  if(title&&row.stage==='待审核'&&x.group?.n===n&&base.candidates===1){
   try{
    // Same ID, product, status and group verification as the pending-list reader.
-   const sample=require('./pending-list.cjs').decode(['','',n,'','','','','','1 条申请'],x.group).items[0]
+   const sample=require('./pending-list.cjs').verifyGroup(x.group,1).items[0]
    if(sample.title===title)Object.assign(row,{application:sample.id,pid:sample.pid,skuId:sample.skuId})
   }catch{ /* A title alone cannot prove an application identifier. */ }
  }

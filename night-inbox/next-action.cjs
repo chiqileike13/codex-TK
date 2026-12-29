@@ -77,7 +77,7 @@ function official(p,t,now,exampleId,spotlight){
      ![v.plays,v.likeCount].every(n=>Number.isSafeInteger(n)&&n>=0)||
      typeof comment!=='string'||!comment.trim()||comment.length>215||/[?？]|\b(?:link|print|mande|envie|confirme|garantimos|aprovamos|cupom|comissão|ranking|top)\b/iu.test(comment)||
      out.includes(fold(comment))||!mayRequest(p,comment)||ext.unsafeReply(comment))return
-  const reply=join('A pedido da supervisão, conferi no TikTok Shop seu vídeo sobre',v.pt+' ('+fmt(v.plays)+' visualizações e '+fmt(v.likeCount)+' curtidas):',v.url,comment)
+  const reply=join('A pedido da supervisão, conferi este vídeo seu no TikTok Shop:',v.pt+' ('+fmt(v.plays)+' visualizações e '+fmt(v.likeCount)+' curtidas)',v.url,comment)
   if(reply.length>390)return
   return say('反馈已核实单条电商视频',reply,{track:t.id,official:true,officialChecked:false,urls:[v.url],spotlight:{id,note:comment}})
  }

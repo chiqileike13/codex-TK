@@ -86,6 +86,20 @@ test('unchanged sweeps skip, changed and empty batches replace previous derived 
  key=5;tracks=check(scenario);tracks.push(tracks[0]);a.throws(run,/duplicate/);a.equal(writes,3)
 })
 
+test('watch verified applications between snapshots until their own expiry or a newer list',()=>{
+ const {pendingNames}=require('./progress-sweep.cjs')
+ const now=Date.parse('2026-10-01T11:00:00Z'),before='2026-10-01T10:00:00Z'
+ const sample={n:'case.b',stage:'待审核',title:'Escada 3.8 m',sku:'BXG-3.8-B',pid:'10000000000000001',
+  skuId:'10000000000000002',application:'10000000000000003',at:'2026-10-01T10:30:00Z',expiresAt:now+1}
+ const list=[{n:'case.a'},{n:'case.a'}],checks={'case.b':sample}
+ a.deepEqual(pendingNames(list,before,checks,now),['case.a','case.b'])
+ a.deepEqual(pendingNames(list,before,checks,now+1),['case.a'])
+ a.deepEqual(pendingNames(list,sample.at,checks,now),['case.a'])
+ a.deepEqual(pendingNames([],before,{'case.c':sample},now),[])
+ a.deepEqual(pendingNames([],before,{'case.b':{...sample,application:''}},now),[])
+ a.deepEqual(pendingNames([],before,{'../x':{...sample,n:'../x'}},now),[])
+ a.deepEqual(pendingNames([...list,sample],before,checks,now),['case.a','case.b'])
+})
 test('scheduled official reads require a complete pending flow and skip current, held and cooling down profiles',()=>{
  const {refreshCandidates}=require('./progress-sweep.cjs')
  const p={n:'case',tracks:check(scenario),detailEligible:true,detail:'local'}

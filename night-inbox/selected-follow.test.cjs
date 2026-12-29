@@ -40,6 +40,18 @@ test('stop on a new reply, changed order, incomplete thread, missing or uncertai
   assert.ok(!m.recheck(p,x,state,now),String(change))
  }
 })
+test('first size choice is not a later discrepancy check, which must only be asked once',()=>{
+ const {p,state,now}=scenario()
+ p.workflow.waiting=false
+ const d={sku:p.tracks[0].sku,reason:'只核差异',kind:'discrepancy',stated:'3,8',
+  reply:'Você escolheu 3,8 m mas o pedido aparece como 3,2 m. Essa medida também serve?'}
+ p.thread.rows[0].body='Pode fazer o pedido pelo convite. Prefere 3,8 m ou 3,2 m?'
+ p.thread.rows[1].body='3,8'
+ p.thread.rows[2].body=state.a.reply='Obrigada pelo retorno!'
+ assert.ok(mod().prepare(p,state,d,now))
+ p.thread.rows.splice(2,0,{side:'out',body:'Você falou 3,8 m, mas seu pedido é de 3,2 m. Serve?'},{side:'in',body:'Oi'})
+ assert.ok(!mod().prepare(p,state,d,now))
+})
 test('official feedback regenerates from the original account and current verified facts',()=>{
  const {now,p,state,d}=scenario(),m=mod()
  p.workflow.waiting=false

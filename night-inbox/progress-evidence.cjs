@@ -118,7 +118,7 @@ function correlate(rows,products){
    const discussion=rows.slice(invite+1).filter(r=>['in','out'].includes(r.side)&&r.body&&!r.system&&!r.card&&!r.automated)
    const ambiguity=discussion.some(r=>findTarget(fold(r.body),products)===null||/articulad|prefiro outr|nao quero|desisti|cancelei|outra medida/.test(fold(r.body)))
    const applied=rows.findLastIndex((r,i)=>i>invite&&r.side==='in'&&!r.card&&!r.system&&
-    /\b(?:eu ja solicitei|(?:ja |acabei de )?solicit(?:ei|ar) (?:a )?amostra|pedi (?:a )?amostra)\b/.test(fold(r.body))&&
+    /\b(?:eu ja solicitei|(?:solicitei|acabei de solicitar|pedi) (?:a )?amostra)\b/.test(fold(r.body))&&
     !/\b(?:nao|nunca|ainda vou|vou|tentei|se)\b|\?/.test(fold(r.body)))
    if(invite>=0&&!ambiguity&&applied>invite&&rec.values.双向交流&&rec.values.意愿){
     rec.values.型号=true;rec.proof.型号=[invite,applied]

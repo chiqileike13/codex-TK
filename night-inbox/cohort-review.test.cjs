@@ -40,7 +40,7 @@ test('unique matching invitation, accepted specific comparison and actual applic
 test('two product proposals never convert a refusal or a bare request into creative evidence',()=>{
  const E=require('./progress-evidence.cjs')
  const s={sku:'BXG-3.8-X',stage:'待审核',application:'10'}
- for(const body of ['Não vou gravar na obra','Gravo vídeos de qualidade','A de 3,2 é a que quero']){
+ for(const body of ['Não vou gravar na obra','Gravo vídeos de qualidade','A de 3,2 é a que quero','Quero solicitar a amostra']){
   const rows=[{side:'out',body:'Escada de inox de 3,8 m. https://anbiux-br.pages.dev/inox-38/'},{side:'in',body}]
   const t=E.correlate(rows,[s]).get(s).values
   assert.notEqual(t.创意,true)

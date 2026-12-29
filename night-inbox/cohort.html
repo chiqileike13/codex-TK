@@ -49,6 +49,12 @@ function draw(){
  for(const el of $('filters').children)el.setAttribute('aria-pressed',String(el.dataset.filter===filter))
  $('count').textContent=rows.length+' 人 · 按账号去重，展开逐款核对'
  $('list').innerHTML=rows.map(p=>'<details><summary><b>@'+h(p.n)+'</b><span class="tag '+(p.group==='建议通过'?'pass':/待补|冲突/.test(p.group)?'warn':'')+'">'+h(p.group)+'</span><span class="fact">'+h(p.memo||p.sku.map(t=>t.sku).join('、')||p.product||'资料待核')+'</span><span class="next">'+h(p.next)+'</span><i>›</i></summary><div class="inner">'+detail(p)+'</div></details>').join('')||'<div id="empty">此筛选下暂无达人</div>'
+ for(const [i,el] of [...$('list').querySelectorAll('summary')].entries()){
+  const p=rows[i],msg=p.sourceAt?.length?' · 第 '+p.sourceAt.join('、')+' 条':''
+  el.querySelector('.fact').dataset.tip=['会话 '+date(p.threadAt)+msg,p.detailAt&&'联盟详情 '+date(p.detailAt),p.active.length?'履约清单 '+date(d.activeAt):'待审清单 '+date(d.pendingAt)].filter(Boolean).join('。')
+  el.querySelector('.tag').dataset.tip=p.sku.length?p.sku.map(s=>s.sku+' · '+(s.ready?s.routes.join('、'):'缺 '+s.missing.join('、'))).join('。'):p.active.length?'平台履约记录':'未匹配当前申请不代表未申请或已被拒绝'
+  el.querySelector('.next').dataset.tip='根据当款进度和已回读的对话整理 · 未对外发送'
+ }
  motion($('list'))
 }
 function hide(){clearTimeout(timer);$('pop').hidden=true;pin=null;target=null}

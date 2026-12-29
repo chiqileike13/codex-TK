@@ -29,13 +29,14 @@ function orders(){
  let src=fs.readFileSync(path.join(engine,'panel-source.txt'),'utf8').trim()
  return csv(fs.readFileSync(src,'utf8')).map(x=>({n:x.达人用户名.replace(/^@/,'').toLowerCase(),id:x['订单 ID'],skuId:x["SKU ID"],sku:x["卖家 SKU"],pid:x['商品 ID'],title:x.商品名称,channel:x.内容形式,content:x.内容ID,status:x.订单状态,units:Number(x.下单件数),amount:Number(x.支付金额),refund:x.已全部退货或全额退款==='是',date:x.创建时间}))
 }
-function samples(d){
+function samples(d,wanted=null){
  const rows=[]
  const indexed=new Map((d.pendingRecords||[]).map(g=>[g.n,g.items]))
  for(let [stage,a] of Object.entries(d.stages)){
  for(let i=0;i<a.length;i++){
  let c=a[i];if(c.length<2)continue
  let j=stage==='待审核'?2:1,n=c[j].split('\n').find(x=>safe(x)&&x!=='.'&&x!=='新')?.toLowerCase()
+ if(wanted&&!wanted.has(n))continue
  if(!n)throw Error('达人账号无法识别 '+stage)
  let grouped=['待审核','待发货'].includes(stage),qty=grouped?Number(c.at(-1).match(/([0-9]+)\s*条申请/)?.[1]||parseInt(c.at(-1))):1,detail=grouped?(a[i+1]?.length===1?a[i+1][0]:''):c[3]
  let names=detail.split('\n').filter(x=>/^(?:Kit|Capa|Smart |Escada|Case |Protetor)/i.test(x))
@@ -55,24 +56,25 @@ function samples(d){
 function build({names:requested}={}){
  if(requested!==undefined&&(!Array.isArray(requested)||requested.some(n=>typeof n!=='string'||!safe(n)||/^\.+$/.test(n))))throw Error('无效账号范围')
  const scope=requested===undefined?null:new Set(requested)
- if(scope&&!scope.size)return {people:[],report:{receiptPending:[]}}
+ if(scope&&!scope.size)return {people:[],report:{receiptPending:[],unanswered:[]}}
  const included=n=>!scope||scope.has(n)
  const groups=data('account-groups',[]),siblings=new Map()
- const related=new Set(scope?groups.filter(g=>[g.primary,...g.accounts].some(included)).flatMap(g=>[g.primary,...g.accounts]):[])
+ const wanted=scope&&new Set([...scope,...groups.filter(g=>[g.primary,...g.accounts].some(included)).flatMap(g=>[g.primary,...g.accounts])])
+ const wantedName=n=>safe(n)&&(!wanted||wanted.has(n))
  const metrics=data('metrics'),watch=data('watch'),raw=data('samples'),notes=get(path.join(engine,'followup.json')),ap=get(path.join(engine,'approval-review.json'),{rows:[]}),ops=data('ops'),touch=data('touch'),map=new Map()
  function person(n){if(!safe(n))throw Error('无效账号');if(!map.has(n))map.set(n,{n,orders:[],samples:[],logs:[],profile:notes[n]||{},op:ops[n]||{},approval:ap.rows.find(x=>x.handle===n)});return map.get(n)}
  const works=data('works')
- for(const n of Object.keys(works))if(safe(n))person(n)
- for(const [n,o] of Object.entries(ops))if(o.priority&&safe(n))person(n).priority=true
+ for(const n of Object.keys(works))if(wantedName(n))person(n)
+ for(const [n,o] of Object.entries(ops))if(o.priority&&wantedName(n))person(n).priority=true
  const recentPending=data('pending-verified',null)
  const pendingOnly=recentPending&&Date.parse(recentPending.at)>Date.parse(raw.at)
  if(pendingOnly){raw.stages['待审核']=recentPending.stages['待审核'];raw.pendingRecords=recentPending.pendingRecords;raw.pendingAt=recentPending.at}
  const gapRun=data('gap-run'),translations=data('translations'),edits=data('context-zh'),resolved=data('resolved-duplicates'),{convert}=require('./translate.cjs')
  const checks=data('stage-checks')
- const {track,inScope}=require('./panel-track.cjs'),content=data('content'),contentRows=content.rows||[]
+ const {track,inScope}=require('./panel-track.cjs'),content=data('content'),contentRows=(content.rows||[]).filter(x=>!wanted||wanted.has(x.n))
  const fresh=Date.parse(content.at)>Date.parse(raw.at)
  if(fresh)for(const r of contentRows)person(r.n).samples.push({stage:r.stage,title:r.title,pid:r.pid,skuId:r.skuId,application:r.id,followers:r.cells[2],source:'样品履约',deadline:''})
- for(let s of samples(raw)){
+ for(let s of samples(raw,wanted)){
  const verified=checks[s.n]
  if(s.stage==='待审核'&&verified?.title===s.title&&Date.parse(verified.at)>Date.parse(pendingOnly?recentPending.at:raw.at)){
  s.stage=verified.stage;s.deadline='';s.source=verified.raw+' · 单独核实'
@@ -82,7 +84,7 @@ function build({names:requested}={}){
  }
  const base=orders(),extra=data('sales',{rows:[]})
  for(let o of [...base,...extra.rows]){
- if(!included(o.n)&&!related.has(o.n))continue
+ if(wanted&&!wanted.has(o.n))continue
  let p=person(o.n)
  const prev=p.orders.find(x=>x.id===o.id&&x.pid===o.pid);if(prev&&o.source){prev.status=o.status;prev.refund=o.refund;prev.valid=!o.refund&&['待确认','已结算'].includes(o.status);continue}
  o.valid=!o.refund&&['待确认','已结算'].includes(o.status)
@@ -90,7 +92,7 @@ function build({names:requested}={}){
  if(o.channel==='直播')o.live='https://www.tiktok.com/@'+o.n+'/live'
  p.orders.push(o)
  }
- for(let n of Object.keys(notes))if(['retain','close'].includes(notes[n].partnership)||notes[n].stage==='video'||notes[n].decisionCode)person(n)
+ for(let n of Object.keys(notes))if((!wanted||wanted.has(n))&&(['retain','close'].includes(notes[n].partnership)||notes[n].stage==='video'||notes[n].decisionCode))person(n)
  const reviewRows=Object.values(get(path.join(engine,'review.json')).batches||{}).flatMap(b=>b.rows||[]).filter(x=>safe(x.handle)&&included(x.handle))
  const conflicts=reviewRows.filter(require('./review.cjs').conflict)
  const blockedNames=new Set(conflicts.map(r=>r.handle))
@@ -112,21 +114,21 @@ function build({names:requested}={}){
  if(!scope)for(const x of Object.values(seen))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
  const runs=get(path.join(engine,'last-run.json')), {scan,sent,usage,start,review:pending}=runs
  const prior=scope?null:pendingOnly&&recentPending.previousAt?{at:recentPending.previousAt,stages:{待审核:[]}}:data('previousSamples',null),old=new Set(pendingOnly&&recentPending.previousAt?recentPending.previousNames:prior?samples(prior).filter(x=>x.stage==='待审核').map(x=>x.n):[])
- const night=data('night'),newer=night.file&&Date.parse(night.at)>Date.parse(start||0)&&path.dirname(path.dirname(night.file))===path.dirname(engine)&&/^[0-9]{4}\.json$/.test(path.basename(night.file))
+ const night=scope?{}:data('night'),newer=night.file&&Date.parse(night.at)>Date.parse(start||0)&&path.dirname(path.dirname(night.file))===path.dirname(engine)&&/^[0-9]{4}\.json$/.test(path.basename(night.file))
  const audit=scope?{}:newer?get(night.file):runs.file&&path.dirname(runs.file)===path.resolve(engine)&&/^manual-\d+\.json$/.test(path.basename(runs.file))?get(runs.file):{}
  const {latest,roster}=require('./reconcile.cjs'),completeInbox=data('inbox'),partialInbox=data('inbox-partial',null),inbox=partialInbox?.partial&&Date.parse(partialInbox.at)>Date.parse(completeInbox.at||'1970-01-01')?{...partialInbox,samples:completeInbox.samples}:completeInbox,platform=roster(inbox),history=data('local-history'),preferences=data('priorities')
- for(const n of [...platform.rows,...Object.keys(history.snapshots||{})])if(safe(n))person(n)
+ for(const n of [...platform.rows,...Object.keys(history.snapshots||{})])if(wantedName(n))person(n)
  const index=new Map((audit.events||[]).filter(x=>x.name).map(x=>[x.name,x])),events=[...index.values()],names=a=>[...new Set(a.filter(safe))]
  const sentNames=names(events.filter(x=>x.status==='sent').map(x=>x.name)),checked=names(audit.handles||events.map(e=>e.name))
  for(const n of checked)person(n)
  for(const row of reviewRows)if(require('./review.cjs').conflict(row))person(row.handle)
- if(fs.existsSync(path.join(engine,'threads')))for(const f of fs.readdirSync(path.join(engine,'threads'),{withFileTypes:true}).filter(x=>x.isFile()&&/^[a-zA-Z0-9._]{1,64}\.json$/.test(x.name)))person(f.name.slice(0,-5))
+ if(fs.existsSync(path.join(engine,'threads')))for(const f of fs.readdirSync(path.join(engine,'threads'),{withFileTypes:true}).filter(x=>x.isFile()&&x.name.endsWith('.json')&&wantedName(x.name.slice(0,-5))))person(f.name.slice(0,-5))
  const creatorDetails=data('detail-stats')
- for(const k of Object.keys(creatorDetails))if(safe(k))person(k)
+ for(const k of Object.keys(creatorDetails))if(wantedName(k))person(k)
  if(scope){
   // Keep only siblings' sample metadata for same-product deduplication. Never load their chats.
   for(const [n,p] of map)if(!scope.has(n)){
-   if(related.has(n))siblings.set(n,{n,samples:p.samples})
+   siblings.set(n,{n,samples:p.samples})
    map.delete(n)
   }
   for(const x of Object.values(seen))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
@@ -180,7 +182,7 @@ function build({names:requested}={}){
  const n=p.n,h=touch[n]||{},log=p.logs;p.watch=watch.result?.[n];
  if(p.profile.lastOutbound)add(n,'跟进记录',p.profile.lastOutbound)
  if(!scope&&p.profile.partnership==='close'&&p.profile.lastOutbound===undefined){const sent=get(path.join(engine,'fan-replies1209.json'))[n];if(sent?.status==='verified')add(n,'已回读',sent.pt,sent.at)}
- const record=path.join(path.dirname(path.dirname(engine)),'chat-'+n+'.txt');if(fs.existsSync(record)){const t=fs.readFileSync(record,'utf8').trim().split('ROSIMEIRE LACERDA DOS SANTOS').slice(1).map(x=>x.trim().split('\n')[0]).filter(x=>/[áéíóã]|Oi[,!]|tudo bem/i.test(x));if(t.length)add(n,'本地会话',t.at(-1))}
+ const record=path.join(path.dirname(path.dirname(engine)),'chat-'+n+'.txt');if(!scope&&fs.existsSync(record)){const t=fs.readFileSync(record,'utf8').trim().split('ROSIMEIRE LACERDA DOS SANTOS').slice(1).map(x=>x.trim().split('\n')[0]).filter(x=>/[áéíóã]|Oi[,!]|tudo bem/i.test(x));if(t.length)add(n,'本地会话',t.at(-1))}
  if(h.prior)add(n,'上次联系',h.prior);if(h.text)add(n,h.status==='sent'?'已回读':'历史触达',h.text,h.at)
  p.touch=h;p.logs=log.filter((x,i)=>log.findIndex(y=>y.body===x.body)===i)
  p.valid=p.orders.filter(x=>x.valid).length;p.settled=p.orders.filter(x=>x.status==='已结算'&&x.valid).length
@@ -312,7 +314,7 @@ function build({names:requested}={}){
  }
  const meter=audit.brief?.usage??(newer?null:usage)
  const tokenCount=Number.isFinite(meter?.[0])?meter[0]:Array.isArray(audit.usage)&&audit.usage.every(u=>Number.isFinite(u?.input_tokens)&&Number.isFinite(u?.output_tokens))?audit.usage.reduce((t,u)=>t+u.input_tokens+u.output_tokens,0):null
- const latestUsage=data('last-meter',null)
+ const latestUsage=scope?null:data('last-meter',null)
  const followFocus=data('follow-focus',{}),shipments=data('sample-follow',{})
  const reviews=new Set([...manual,...waiting])
  const inboxReview=data('inbox-review',null),answers=data('review-answers')

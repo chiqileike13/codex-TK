@@ -12,6 +12,9 @@ const people=P.build(scoped?{names:requested}:{}).people,byName=new Map(people.m
 const verify=scoped&&process.argv.includes('--verify-link')
 // Resolve the account identifier for an exact failed pending chat, without collecting profile metrics.
 const chatLink=scoped&&process.argv.includes('--chat-link')
+const explicit=process.argv.includes('--target-pending')
+if(explicit&&(!once||!scoped||chatLink||requested.length>3))throw Error('named pending review required')
+const permit=p=>require('./incremental.cjs').permitLookup(p,{requested,explicit,running:fs.existsSync(engine+'/running')})
 const gaps=chatLink?P.data('gap-run',{}):{}
 const empty=chatLink?P.data('empty-history',{}):{}
 const eligible=p=>chatLink
@@ -19,6 +22,7 @@ const eligible=p=>chatLink
  : require('./incremental.cjs').detail(p)
 const state=P.data('discovery',{}),queue=(scoped?[...new Set(requested)].map(n=>byName.get(n)||{n,stages:[]}):people).filter(p=>eligible(p)&&(!p.detail||verify&&!p.creatorDetail?.schema)&&/^[\w.]{1,64}$/.test(p.n)&&(scoped||!(Date.now()-Date.parse(state[p.n]?.at)<21600000))).sort((a,b)=>+b.stages.includes('待审核')-a.stages.includes('待审核'))
 if(!queue.length)process.exit()
+if(explicit&&(!queue.every(permit)||fs.existsSync(engine+'/creator-sync-paused.json')))process.exit()
 let id=tabs().find(t=>t.url.startsWith('https://seller-br.tiktok.com/affiliate/creator?')&&js(t.targetId,'window.name')==='br_profile_lookup')?.targetId
 if(!queue.length)process.exit()
 if(!id){
@@ -35,7 +39,7 @@ let misses=0
 for(let {n} of queue){
  require('./panel-control.cjs').step('查找详情入口',queue.findIndex(x=>x.n===n),queue.length)
  if(scoped)for(let j=0;j<60&&fs.existsSync(engine+'/running');j++)wait(2000)
- if(fs.existsSync(engine+'/running')||new Date(Date.now()+28800000).getUTCHours()>=19)break
+ if(fs.existsSync(engine+'/running')||(explicit?!permit(byName.get(n))||fs.existsSync(engine+'/creator-sync-paused.json'):new Date(Date.now()+28800000).getUTCHours()>=19))break
  if(js(id,'/验证码|安全验证|过于频繁|操作频繁/.test(document.body.innerText)'))break
  if(!js(id,'('+search+')('+JSON.stringify(n)+')'))break
  wait(3100)

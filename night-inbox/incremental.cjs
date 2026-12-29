@@ -20,4 +20,11 @@ function detail(p,now=Date.now()){
 function inboxCandidate({selected,held,spam,forced,cached}){
  return !!(selected&&!held&&!spam&&(forced||!cached))
 }
-module.exports={chat,allowed,detail,changed,inboxCandidate}
+// Only a separate, user-requested pending review may use idle time between
+// night rounds. The ordinary discovery job retains its original cutoff.
+function permitLookup(p,{requested,explicit,running},now=Date.now()){
+ const minute=new Date(now+28800000).getUTCMinutes()%10
+ return !!(explicit&&!running&&minute>=1&&minute<8&&Array.isArray(requested)&&requested.length<=3&&requested.includes(p?.n)&&
+    p?.thread?.full&&has(p,['待审核'])&&p.detailEligible&&!p.workflow?.life&&!p.workflow?.conflict&&!p.workflow?.declined&&detail(p,now))
+}
+module.exports={chat,allowed,detail,changed,inboxCandidate,permitLookup}

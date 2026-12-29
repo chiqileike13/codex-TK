@@ -79,7 +79,10 @@ function collect({storage=fs,readOnly=(_n,read)=>read(),engine,open,br,shop,name
  try{return capture(n)}catch(e){
  if(!['gap','snapshot-identity','snapshot-changed','profile-not-ready','hidden','tab-hidden'].includes(e.message))throw e
  const now=br.get()
- if(now.draft||now.fail||now.shop!==shop||!now.br||now.top!==n||now.profile!==n||now.selected?.some(k=>k!==n))throw e
+ // A blank sidebar can outlast the first wait. Permit one re-open only
+ // on the exact selected row. capture still requires both identities twice.
+ const waiting=e.message==='profile-not-ready'&&!now.profile&&now.visible&&now.selected?.length===1&&now.selected[0]===n&&(now.active||now.query===n)
+ if(now.draft||now.fail||now.shop!==shop||!now.br||now.top!==n||now.query&&now.query!==n||now.profile!==n&&!waiting||now.selected?.some(k=>k!==n))throw e
  if(!now.visible)br.focus()
  if(e.message==='gap')br.threadRead('(()=>{const el=document.querySelector(".chatd-scrollView");if(el){el.scrollTop=0;el.dispatchEvent(new WheelEvent("wheel",{deltaY:-2800,bubbles:true}))}return true})()')
  require('./inbox.cjs').wait(950)

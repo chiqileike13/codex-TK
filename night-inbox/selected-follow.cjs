@@ -4,6 +4,11 @@ const R=require('./reliability.cjs'),N=require('./next-action.cjs'),G=require('.
 const {valid}=require('./inbox.cjs'),guard=require('./creator-policy-24.cjs')
 const tools=require('./patrol-tools.cjs'),evidence=require('./progress-evidence.cjs')
 const {reference}=require('./chat-media.cjs')
+const {historyBody}=require('./reply-sync.cjs')
+// Historical store invitation cards render today's price. Keep all product,
+// sender, attachment and incoming fields, including creator price questions.
+const messageKey=x=>clean(x.side==='out'&&x.pics?.length&&/\bOi!\s*Somos da ANBIUX\b/i.test(x.body)&&
+ /\n免费样品\nR\$ [\d.,]+$/.test(x.body)?historyBody(x):x.body)
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim()
 const matches=(s,prior)=>s===prior||s.endsWith('\n'+prior)
 function prepare(p,state,d,now=Date.now()){
@@ -57,7 +62,7 @@ function prepare(p,state,d,now=Date.now()){
  if(out.some(s=>clean(s).includes(clean(action.reply)))||tools.repeatQuestion(rows,action.reply)||evidence.answered(open,action.reply))return
  action={...action,follow:true,reason:d.reason}
  const anchor=R.digest([p.n,receipt,prior.at,prior.reply,
-  rows.map(x=>[x.side,clean(x.body),(x.pics||[]).map(reference)]),
+  rows.map(x=>[x.side,messageKey(x),(x.pics||[]).map(reference)]),
   open.map(t=>[t.id,t.pid,t.sku]).sort(),action])
  return {name:p.n,prior,receipt,action,anchor,d}
 }

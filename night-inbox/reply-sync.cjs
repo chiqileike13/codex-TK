@@ -161,4 +161,4 @@ function sync(br,n,pt,shop,io){
  }catch{}
  return false
 }
-module.exports={merge,sync,ticket,covered}
+module.exports={merge,sync,ticket,covered,historyBody}

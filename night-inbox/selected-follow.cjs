@@ -39,7 +39,9 @@ function prepare(p,state,d,now=Date.now()){
    if(target||open.length<2||N.plan(p,{now})?.step!=='核对商品'||!d.reply.includes('?'))return
    step='核对商品'
   }else if(d.kind==='discrepancy'){
-   if(!t||t!==target||open.length!==1||t.checks.型号适配||!/^BXG-/.test(t.sku))return
+   // A stated size absent from the shop list has no matching target by design.
+   // A discrepancy question may reference only the single verified pending SKU.
+   if(!t||p.tracks.filter(x=>x.stage==='待审核').length!==1||t.checks.型号适配||!/^BXG-/.test(t.sku))return
    const requested=t.sku.split('-')[1].replace('.',',')
    const choice=rows.findIndex(r=>r.side==='in'&&clean(r.body).replace('.',',')===d.stated)
    if(!['3,2','3,8','5,6'].includes(d.stated)||requested===d.stated||!d.reply.includes(d.stated+' m')||!d.reply.includes(requested+' m')||choice<0||

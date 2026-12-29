@@ -1,7 +1,7 @@
 'use strict'
 // In-memory adapter: no filesystem-backed ledger, browser, subprocess, or remote inference.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),api=require('./inbox.cjs')
-function simulator({freezeOnOpen,freeze=false,draftPolicy='local-templates',legacyRouting=false,baseline=__dirname,held=[],lost=false,failClick=false,query='',search,model,samples=[],sampleAt=null,reused=[],people=[],records={},hideOutbound=false,changeBeforeSend=false,oldState={}}={}){
+function simulator({freezeOnOpen,freeze=false,draftPolicy='local-templates',legacyRouting=false,baseline=__dirname,held=[],lost=false,failClick=false,query='',search,model,samples=[],sampleAt=null,sampleLookup=()=>{},reused=[],people=[],records={},hideOutbound=false,changeBeforeSend=false,oldState={}}={}){
  const drafts=[],files=new Map()
  let rows=[],q=query,sel='',draft='',clicks=0,inputCount=0,calls=0,opened=0,program=[],seen=structuredClone(oldState),captured=[]
  const view=()=>({top:sel,br:true,profile:sel,visible:true,button:1,enabled:!!draft,draft,shop:'1',can:true,active:true,selected:sel?[sel]:[],rows,query:q,msgs:rows.find(x=>x.name===sel)?.msgs||[],unreadCount:0,count:rows.length})
@@ -25,6 +25,9 @@ function simulator({freezeOnOpen,freeze=false,draftPolicy='local-templates',lega
   './reliability.cjs':{...require('./reliability.cjs'),acquire(){},owns:()=>true,release(){},begin(x){if(!x.allowed||x.expected.id!==x.current.id||x.state[x.k])throw Error('blocked');x.state[x.k]={handle:x.n,status:'pending',reply:x.pt,at:new Date().toISOString(),intent:{...x.expected,draftHash:x.draftHash}};x.save()}}
  }
  fake['node:fs']=fake.fs
+ // Exercise the actual eligibility and pre-send checks, never the live sample tab.
+ const inv=require('./sample-invite.cjs')
+ fake['./sample-invite.cjs']={...inv,stage:(p,state,opts)=>inv.stage(p,state,{...opts,lookup:sampleLookup})}
  fake['./reply-sync.cjs']={...require('./reply-sync.cjs'),sync(_br,n,pt){
   const person=people.find(p=>p.n===n)
   if(person){

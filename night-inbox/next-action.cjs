@@ -61,7 +61,7 @@ function official(p,t,now){
  const feedback=f.complete&&items.length&&!items.some(v=>out.includes(v.id))&&!/videos de vendas em destaque|conferi seu top|revisei seu top/.test(out)
  const ask=canAsk(p,t,f)
  const other=t.values.无同类视频===true
- const question=ask?other?'Pode me enviar o link de um vídeo seu de outro produto?':'Tem outro vídeo de '+kind(t)+' ou dados de vendas desse tipo para compartilhar?':''
+ let question=ask?other?'Pode me enviar o link de um vídeo seu de outro produto?':'Tem vídeo de '+kind(t)+' ou dados de vendas desse tipo para compartilhar?':''
  const best=feedback&&items.slice().sort((a,b)=>b.likeCount-a.likeCount)[0]
  const fmt=v=>v.toLocaleString('pt-BR')
  const lines=feedback?items.map(v=>v.pt+' '+fmt(v.plays)+'/'+fmt(v.likeCount)+' '+v.url):[]
@@ -69,6 +69,14 @@ function official(p,t,now){
  const note=best?'Destaque em curtidas: '+best.pt+'.':''
  const join=(...s)=>s.filter(Boolean).join(' ')
  let reply=join(lead,...lines,note,rateText,question)
+ if(reply.length>390&&feedback&&question){
+  const compact=other?'Pode mandar um link de outro vídeo seu?':'Tem vídeo ou vendas de '+kind(t)+'?'
+  const head='A pedido da supervisão, vi seu top (views/curtidas):'
+  const peak=best.likeCount>0&&items.filter(v=>v.likeCount===best.likeCount).length===1
+  const compactNote=peak?'O '+best.commerceRank+'º se destacou!':''
+  const attempt=join(head,...lines,compactNote,rateText,compact)
+  if(attempt.length<=390){reply=attempt;question=compact}
+ }
  if(reply.length>390)reply=join('Revisei seu top (views/curtidas):',...lines,note,rateText,question)
  if(reply.length>390&&feedback)reply=join('Top (views/curtidas):',...lines,'Destaque: '+best.pt+'.',notice?'Taxa estimada de publicação: '+String(rate).replace('.',',')+'%.':'',question)
  if(reply.length>390&&feedback)reply=join(lead,...lines,note)
@@ -264,4 +272,4 @@ function queue(people,state,exclude,now=Date.now(),limit=3,allow=()=>true){
  }
  return out.sort((a,b)=>Number(!!b.action.official)-Number(!!a.action.official)||Date.parse(a.prior.at)-Date.parse(b.prior.at)).slice(0,limit)
 }
-module.exports={progressTurn,mayRequest,actionFor,facts,target,update,plan,safe,dispatch,trigger,choose,continuation,queue,canAsk}
+module.exports={progressTurn,mayRequest,actionFor,facts,target,update,plan,safe,dispatch,trigger,choose,continuation,queue,canAsk,available}

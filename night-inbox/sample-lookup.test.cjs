@@ -1,6 +1,12 @@
 'use strict'
 const {test}=require('node:test'),a=require('node:assert/strict')
 const n='example.one',mod=()=>require('./sample-lookup.cjs')
+test('waits for asynchronous tab and search cleanup without clearing another query',()=>{
+ const states=[{tab:'待审核',busy:true},{tab:'全部',busy:true},{tab:'全部',busy:false,q:'',filtered:false}]
+ a.equal(mod().settle(()=>states.shift(),()=>{},'全部','').busy,false)
+ a.throws(()=>mod().settle(()=>({tab:'全部',q:'operator',busy:false}),()=>{},'全部',''))
+ a.throws(()=>mod().settle(()=>({tab:'全部',q:'',busy:true}),()=>{},'全部',''))
+})
 const empty={n,q:n,tab:'全部',loaded:true,candidates:[],empty:true,busy:false,filtered:false,error:false}
 test('default nickname, all channels and page size do not filter the list, operator filters still block',()=>{
  const field=(placeholder,value,select=true)=>({placeholder,value,select})

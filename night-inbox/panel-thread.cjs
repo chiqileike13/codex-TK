@@ -26,7 +26,9 @@ function inboundKey(cfg,n,view,record){
  return require('./inbox.cjs').historyKey(cfg.store,n,view.msgs)
 }
 function sync(n,pool){
- check(safe(n)&&(pool?.targets||build().people).some(x=>x.n===n),'unknown')
+ check(safe(n),'unknown')
+ const targets=pool?.targets||build({names:[n]}).people
+ check(targets.some(x=>x.n===n),'unknown')
  const lock=path.join(engine,'running'),cfg=read(path.join(engine,'local.json'))
  fs.mkdirSync(folder,{recursive:true});require('./reliability.cjs').acquire(lock)
  try{
@@ -38,7 +40,7 @@ function sync(n,pool){
  v=b.get()
  }
  check(v.visible&&!v.draft,'busy')
- const person=(pool?.targets||build().people).find(x=>x.n===n)
+ const person=targets.find(x=>x.n===n)
  const cid=person?.detail?new URL(person.detail).searchParams.get('cid'):null
  const same=x=>x.br&&x.shop===cfg.shop&&(x.top===n||(!x.top&&x.query===n&&x.selected.length===1&&x.selected[0]===n))&&x.profile===n&&(x.selected.length===1&&x.selected[0]===n||!x.selected.length&&cid&&x.cid===cid||!x.selected.length&&x.query===n&&x.rows.length===1&&x.rows[0].name===n)&&!x.draft
  if(!same(v)){

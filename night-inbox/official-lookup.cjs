@@ -8,7 +8,7 @@ const file=k=>path.join(engine,'panel-'+k+'.json')
 const scoped=process.argv.includes('--scope')
 const requested=scoped?JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,'')):null
 if(scoped&&(!once||!Array.isArray(requested)||!requested.length||!requested.every(n=>P.safe(n))))throw Error('scope')
-const people=P.build().people,byName=new Map(people.map(p=>[p.n,p]))
+const people=P.build(scoped?{names:requested}:{}).people,byName=new Map(people.map(p=>[p.n,p]))
 const verify=scoped&&process.argv.includes('--verify-link')
 // Resolve the account identifier for an exact failed pending chat, without collecting profile metrics.
 const chatLink=scoped&&process.argv.includes('--chat-link')

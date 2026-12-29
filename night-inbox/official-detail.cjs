@@ -139,7 +139,7 @@ function collect(names=[],limit=1,force=false,once=false,deliver=null){
  const cli=(...a)=>JSON.parse(cp.execFileSync(cfg.cli,['page',a[0],'--store-id',cfg.store,...a.slice(1)],{windowsHide:true,encoding:'utf8',timeout:35000,maxBuffer:6000000})).data.data
  const tabs=()=>cli('list').pages,js=(id,s)=>cli('exec','--target-id',id,'--base64',Buffer.from(s).toString('base64')).result
  const before=tabs(),status=P.data('detail-jobs')
- const queue=P.build().people.filter(p=>require('./incremental.cjs').detail(p)&&p.detail&&detailUrl(p.detail,p.n,cfg.shop)&&(!names.length||names.includes(p.n))&&(force||!(Date.now()-Date.parse(status[p.n]?.at)<3600000))).sort((a,b)=>Number(!!a.creatorDetail?.schema)-Number(!!b.creatorDetail?.schema)||Number(b.stages.includes('待审核'))-Number(a.stages.includes('待审核')))
+ const queue=P.build(names.length?{names}:{}).people.filter(p=>require('./incremental.cjs').detail(p)&&p.detail&&detailUrl(p.detail,p.n,cfg.shop)&&(!names.length||names.includes(p.n))&&(force||!(Date.now()-Date.parse(status[p.n]?.at)<3600000))).sort((a,b)=>Number(!!a.creatorDetail?.schema)-Number(!!b.creatorDetail?.schema)||Number(b.stages.includes('待审核'))-Number(a.stages.includes('待审核')))
  for(const p of queue.slice(0,limit)){
  if(fs.existsSync(path.join(engine,'running'))||process.env.TK_BOARD_STOP&&fs.existsSync(process.env.TK_BOARD_STOP))break
  const n=p.n,validated=detailUrl(p.detail,n,cfg.shop)

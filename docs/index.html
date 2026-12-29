@@ -10,20 +10,84 @@ body{background:#10121a;color:#f4ecdc;min-height:100vh}main{margin:2vh auto;max-
 const $=s=>document.querySelector(s),enc=new TextEncoder(),msg=$('#msg'),form=$('form'),list=$('#list'),sub=crypto.subtle
 let key,links,url,session=0
 const keyOf=b=>sub.importKey('raw',b,'AES-GCM',false,['decrypt','encrypt'])
-async function read(name){
- const r=await fetch('data/'+name+'.bin',{cache:'no-cache'})
+// Keep only authenticated encrypted report files. Each reuse requires server validation.
+const vault='market-cipher-v1'
+let pending=null,cloudReady,loginFile,catalogFile
+async function remember(path,bytes,tag){
+ try{
+  const cache=await caches.open(vault)
+  await cache.put(path,new Response(bytes,{headers:{ETag:tag}}))
+  const keys=await cache.keys()
+  for(const k of keys.slice(0,Math.max(0,keys.length-3)))await cache.delete(k)
+ }catch{} // Private windows and full disks can use the network directly.
+}
+async function loadFirst(job){
+ const path='data/'+job.id+'.bin',signal=job.controller.signal
+ let cached,tag
+ try{cached=await (await caches.open(vault)).match(path);tag=cached?.headers.get('etag')}catch{}
+ const r=await fetch(path,{signal,cache:'no-store',headers:tag?{'If-None-Match':tag}:{}})
+ if(r.status===304&&cached){
+  try{return {bytes:new Uint8Array(await cached.arrayBuffer()),cached:true,path}}catch{}
+  return {bytes:await read(job.id,signal)}
+ }
+ if(!r.ok)throw Error('report unavailable')
+ const total=Number(r.headers.get('content-length')),etag=r.headers.get('etag')
+ if(!r.body||!Number.isSafeInteger(total)||total<29||total>24000029||r.headers.has('content-encoding'))
+  return {bytes:new Uint8Array(await r.arrayBuffer()),path,etag}
+ const bytes=new Uint8Array(total),reader=r.body.getReader()
+ let offset=0,last=0
+ for(;;){
+  const {done,value}=await reader.read()
+  if(done)break
+  bytes.set(value,offset);offset+=value.length
+  if(performance.now()-last>150){
+   last=performance.now()
+   job.progress='正在下载 '+(offset/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB'
+   job.show?.(job.progress)
+  }
+ }
+ if(offset!==total)throw Error('incomplete download')
+ return {bytes,path,etag}
+}
+function cancelReport(){pending?.controller.abort();pending=null}
+function prepareReport(id){
+ if(pending?.id===id&&!pending.claimed&&Date.now()-pending.start<120000)return pending
+ cancelReport()
+ const job=pending={id,controller:new AbortController(),start:Date.now()}
+ job.first=loadFirst(job).catch(error=>{if(pending===job&&!job.claimed)pending=null;return {error}})
+ return job
+}
+async function read(name,signal){
+ const r=await fetch('data/'+name+'.bin',{cache:'no-cache',signal})
  if(!r.ok)throw Error('资源暂时不可用，请稍后刷新')
  return new Uint8Array(await r.arrayBuffer())
 }
 function openBytes(k,b,id){return sub.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:enc.encode(id)},k,b.subarray(12))}
-async function unpack(id){
- const chunks=[]
+async function unpack(id,job,show=()=>{}){
+ const chunks=[],signal=job?.controller.signal
+ let first=job?await job.first:await catalogFile
+ if(first?.error)throw first.error
  for(let j=0;;j++){
- const b=await read(id+(j?'-'+j:''))
- chunks.push(await openBytes(key,b.subarray(1),id+':'+j+':'+b[0]))
- if(b[0])break
+  signal?.throwIfAborted()
+  let b=j===0&&first?first.bytes:await read(id+(j?'-'+j:''),signal)
+  const decrypt=()=>openBytes(key,b.subarray(1),id+':'+j+':'+b[0])
+  show(first?.cached?'正在解密本机缓存':'正在解密')
+  try{chunks.push(await decrypt())}
+  catch(err){
+   if(!first?.cached)throw err
+   await caches.open(vault).then(c=>c.delete(first.path)).catch(()=>{})
+   show('正在重新下载')
+   b=await read(id,signal)
+   chunks.push(await decrypt())
+  }
+  if(first?.etag&&b[0]===1)void remember(first.path,b,first.etag)
+  first=null
+  if(b[0])break
+  show('正在下载第 '+(j+2)+' 部分')
  }
- return new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip')))
+ signal?.throwIfAborted()
+ show('正在解压')
+ return new Response(new ReadableStream({start(c){for(const chunk of chunks)c.enqueue(new Uint8Array(chunk));c.close()}}).pipeThrough(new DecompressionStream('gzip')))
 }
 // Each preview is bound to the current report and clip ID. Only ciphertext is stored in Pages.
 let previewJob=null
@@ -52,6 +116,7 @@ async function readPreview(frame,m){
  finally{clearTimeout(timer);if(previewJob===job)previewJob=null}
 }
 function clearView(){
+ if(pending?.claimed)cancelReport()
  stopPreview()
  if(active?.dirty)flush(active);active=null;
  $('iframe')?.remove();if(url)URL.revokeObjectURL(url)
@@ -111,6 +176,7 @@ function marketFrame(seed,route){
  if(a.dataset.shot){e.preventDefault();parent.postMessage({kind:'shot',id:a.dataset.shot},'*')}
  },true)
  window.addEventListener('DOMContentLoaded',()=>{
+ parent.postMessage('report-visible','*')
  if(route.shot){const el=document.getElementById('video-'+route.shot);if(el){if(el.tagName==='DETAILS')el.open=true;requestAnimationFrame(()=>el.scrollIntoView())}}
  if(route.casePage){
  const attach=()=>{for(const row of document.querySelectorAll('#videoRows tr')){if(row.querySelector("[data-shot]"))continue;let id=row.querySelector('.video-meta')?.textContent.match(/ID\s*(\d{19})/)?.[1];if(!id)continue
@@ -126,7 +192,7 @@ const status=(s,t)=>{s.label=t;if(s===active)$('#sync').textContent=t}
 async function initCloud(bytes){
  const raw=new Uint8Array(bytes),salt=enc.encode('tk-market/edit-auth/v1')
  editSecret=HEX(await sub.digest('SHA-256',new Uint8Array([...raw,...salt])))
- api=(await fetch('sync.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))).endpoint||''
+ api=(await fetch('sync.json',{cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():{}).catch(()=>({}))).endpoint||''
  if(api!=='https://tk-market-edits.chiqileike13.workers.dev')api=''
 }
 async function packDraft(id,data){
@@ -138,25 +204,29 @@ async function unseal(id,b){
  const raw=await openBytes(key,from64(b),'draft:'+id)
  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
 }
-async function remote(s,body){
+async function remote(s,body,signal){
  const headers={Authorization:'Bearer '+editSecret}
  if(body)headers['If-Match']=String(s.rev)
- const r=await fetch(api+'/v1/'+s.id,{method:body?'PUT':'GET',headers,body,signal:AbortSignal.timeout(16000),cache:'no-store'})
+ const r=await fetch(api+'/v1/'+s.id,{method:body?'PUT':'GET',headers,body,signal:signal&&AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(16000)]):AbortSignal.timeout(16000),cache:'no-store'})
  if(!r.ok)throw Error(String(r.status));return r.json()
 }
 function disk(s,v){try{localStorage.setItem('market-v1:'+s.id,JSON.stringify(v));return true}catch{return false}}
-async function draft(id){
+async function draft(id,signal){
  if(stores.get(id)?.dirty||stores.get(id)?.busy)return stores.get(id)
  let local=JSON.parse(localStorage.getItem('market-v1:'+id)||'null')
  const s={id,rev:local?.rev||0,data:{},dirty:!!local?.dirty,seq:0}
  if(local?.body)s.data=await unseal(id,local.body)
+ await cloudReady
+ signal.throwIfAborted()
  if(api)try{
- const v=await remote(s)
+ const v=await remote(s,null,signal)
+ signal.throwIfAborted()
  if(s.dirty&&v.body!==local.body&&s.rev!==v.rev){s.conflict=true;status(s,'版本冲突 · 已保留本机')}
- else if(!s.dirty||v.body===local?.body){s.data=v.body?await unseal(id,v.body):{};s.rev=v.rev;s.dirty=false;disk(s,{rev:v.rev,body:v.body,dirty:false});status(s,'云端已连接')}
+ else if(!s.dirty||v.body===local?.body){if(v.body!==local?.body)s.data=v.body?await unseal(id,v.body):{};s.rev=v.rev;s.dirty=false;disk(s,{rev:v.rev,body:v.body,dirty:false});status(s,'云端已连接')}
  else status(s,'等待上传')
  }catch{status(s,'云端暂不可用')}
  else status(s,'仅本机暂存')
+ signal.throwIfAborted()
  stores.set(id,s);if(s.dirty&&!s.conflict)flush(s);return s
 }
 async function flush(s){
@@ -238,29 +308,60 @@ async function render(){
   history.replaceState(null,'',location.pathname+'?'+q+location.hash)
  }
  const entry=links.find(x=>x[1]===id)
- if(!entry){library();return}
- msg.textContent='正在解密 · '+entry[2]
+ if(!entry){cancelReport();library();return}
+ const job=prepareReport(id),signal=job.controller.signal
+ job.claimed=true
+ const show=job.show=text=>{if(token===session)msg.textContent=text+' · '+entry[2]}
+ show(job.progress||'正在读取报告')
+ const back=element('button','返回目录')
+ back.onclick=()=>go(0);list.append(back)
  try{
- const response=await unpack(id)
- let html
- if(id===21){const pre=document.createElement('pre');pre.style='white-space:pre-wrap;line-height:1.8;max-width:850px;margin:5vh auto';pre.textContent=await response.text();html=pre.outerHTML}
- else if(id===10)html=(await response.text()).replaceAll('VOC原评论与问题.html','about:blank#voc').replaceAll('批量采集流程.md','about:blank#guide')
- else html=await response.blob()
+ let synced=false
+ const [raw,s]=await Promise.all([
+  unpack(id,job,show).then(r=>r.text()).then(text=>{if(!synced)show('正在同步云端修改');return text}),
+  draft(id,signal).then(value=>{synced=true;return value})
+ ])
  if(token!==session)return
- const content=typeof html==='string'?html:await html.text()
- const s=await draft(id)
- if(token!==session)return
+ job.first=null;job.show=null
+ show('正在生成页面')
+ let content=raw
+ if(id===21){const pre=document.createElement('pre');pre.style='white-space:pre-wrap;line-height:1.8;max-width:850px;margin:5vh auto';pre.textContent=raw;content=pre.outerHTML}
+ else if(id===10)content=raw.replaceAll('VOC原评论与问题.html','about:blank#voc').replaceAll('批量采集流程.md','about:blank#guide')
  active=s;status(s,s.label);$('#undo').disabled=$('#redo').disabled=true
  $('#video').hidden=id!==1&&id!==2;$('#video').textContent=id===1?'视频拆解':'保护壳报告'
  const route={market:[22,23,24,26].includes(id),casePage:id===1,shot:new URLSearchParams(location.search).get('shot')}
  const shim='<meta charset="utf-8"><meta name="referrer" content="no-referrer"><script>('+marketFrame.toString()+')('+JSON.stringify(s.data).replace(/</g,'\\u003c')+','+JSON.stringify(route).replace(/</g,'\\u003c')+')<\/script>'
- const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.allowFullscreen=true;f.title=entry[2];f.srcdoc='<!doctype html>'+shim+content.replace(/<!doctype html>/i,'').replaceAll('原片已保存至文件包','原片见本地项目包').replaceAll('未拆解',id===1?'可查看镜头拆解':'未拆解').replace('document.documentElement.outerHTML;', "document.documentElement.outerHTML.replace(document.scripts[0].outerHTML,'');").replace('document.scripts].slice(1)','document.scripts].slice(2)')
- $('nav span').textContent=entry[2];$('main').hidden=true;$('nav').hidden=false;document.body.append(f)
- }catch{msg.textContent='报告未能加载，请刷新重试。';list.innerHTML='<button>返回目录</button>';list.firstChild.onclick=()=>go(0)}
+ const f=document.createElement('iframe');f.sandbox='allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals';f.allowFullscreen=true;f.title=entry[2];let markup='<!doctype html>'+shim+content.replace(/<!doctype html>/i,'').replaceAll('原片已保存至文件包','原片见本地项目包').replaceAll('未拆解',id===1?'可查看镜头拆解':'未拆解').replace('document.documentElement.outerHTML;', "document.documentElement.outerHTML.replace(document.scripts[0].outerHTML,'');").replace('document.scripts].slice(1)','document.scripts].slice(2)')
+ $('nav span').textContent=entry[2]
+ // Avoid copying multi-megabyte markup through the srcdoc attribute and navigation history.
+ if((id===22||id===28)&&typeof MessageChannel==='function'){
+  f.srcdoc='<!doctype html><script>(()=>{const pipe=new MessageChannel();pipe.port1.onmessage=e=>{pipe.port1.close();document.open();document.write(e.data);document.close()};parent.postMessage("report-port","*",[pipe.port2])})()<\/script>'
+  const fallback=setTimeout(()=>{
+   window.removeEventListener('message',mount)
+   if(!signal.aborted&&token===session)f.srcdoc=markup
+   markup=null
+  },5000)
+  function mount(e){
+   if(e.source!==f.contentWindow||e.data!=='report-port'||!e.ports[0])return
+   window.removeEventListener('message',mount)
+   clearTimeout(fallback)
+   if(token===session)e.ports[0].postMessage(markup)
+   e.ports[0].close()
+   markup=null
+  }
+  window.addEventListener('message',mount,{signal})
+ }else f.srcdoc=markup
+ f.style.position='absolute';f.style.top='0';f.style.visibility='hidden'
+ document.body.append(f)
+ }catch{if(token!==session)return;cancelReport();msg.textContent='报告未能加载，请刷新重试。';list.innerHTML='<button>返回目录</button>';list.firstChild.onclick=()=>go(0)}
 }
 window.onmessage=e=>{
  if(!active||e.source!==$('iframe')?.contentWindow)return
  const m=e.data
+ if(m==='report-visible'&&$('nav').hidden){
+  $('main').hidden=true;$('nav').hidden=false;$('iframe').removeAttribute('style')
+  return
+ }
  if(m?.kind==='clip-read')return readPreview(e.source,m)
  if(m?.kind==='clip-stop'&&previewJob?.serial===m.serial)return stopPreview()
  if(m?.kind==='market-page'&&[22,23,24,26].includes(active.id)){
@@ -278,22 +379,27 @@ window.onpopstate=()=>{if(links)render()}
 $('#back').onclick=()=>go(0)
 $('#lock').onclick=$('#logout').onclick=()=>{sessionStorage.removeItem('tk-key');location.replace(location.pathname)}
 async function unlock(bytes){
- key=await keyOf(bytes);await initCloud(bytes);links=await(await unpack('catalog')).json()
+ key=await keyOf(bytes);cloudReady=initCloud(bytes);links=await(await unpack('catalog')).json();catalogFile=null
  sessionStorage.setItem('tk-key',btoa(String.fromCharCode(...new Uint8Array(bytes))))
  form.hidden=true;form.reset();$('#logout').hidden=false;render()
 }
 form.onsubmit=async e=>{
  e.preventDefault();msg.textContent='正在验证…';$('form button').disabled=true
  try{
- const b=await read('login'),base=await sub.importKey('raw',enc.encode($('#user').value.trim()+'\0'+$('#pw').value),'PBKDF2',false,['deriveKey'])
+ const b=(await loginFile)||await read('login'),base=await sub.importKey('raw',enc.encode($('#user').value.trim()+'\0'+$('#pw').value),'PBKDF2',false,['deriveKey'])
  const k=await sub.deriveKey({name:'PBKDF2',salt:b.slice(0,16),iterations:1000000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])
  await unlock(await openBytes(k,b.subarray(16),'login'))
  }catch(err){msg.textContent=err.name==='OperationError'?'账号或密码有误': '暂时无法登录，请检查网络或稍后刷新'}
  finally{$('form button').disabled=false}
 }
 ;(async()=>{
+ const deep=Number(new URLSearchParams(location.search).get('r'))
+ // For explicit report links, overlap only the encrypted transfer with sign-in.
+ if(Number.isSafeInteger(deep)&&deep>0&&!navigator.connection?.saveData)prepareReport(deep)
+ catalogFile=read('catalog').then(bytes=>({bytes})).catch(()=>null)
  const saved=sessionStorage.getItem('tk-key')
  if(saved)try{return await unlock(Uint8Array.from(atob(saved),c=>c.charCodeAt(0)))}catch{sessionStorage.removeItem('tk-key')}
+ loginFile=read('login').catch(()=>null)
  form.hidden=false;msg.textContent=''
 })()
 </script></html>

@@ -83,6 +83,14 @@ module.exports.directRead=function(br,p,n,shop){
  br.visitChat(link.href)
  return br.poll(x=>safe(x)&&x.cid===cid&&x.top===n&&x.profile===n&&x.msgs?.length&&!x.selected?.some(y=>y!==n),15,'direct-timeout')
 }
+module.exports.listEntry=function listEntry(view,shop){
+ if(!view.visible||!view.br||view.shop!==shop||view.url!=='/affiliate/im'||view.draft||view.query||view.fail)
+  throw Error('busy')
+ if(!view.cid)return null
+ const url=new URL('https://seller-br.tiktok.com/affiliate/im')
+ url.search=new URLSearchParams({shop_id:shop,shop_region:'BR'})
+ return url.href
+}
 // Runs in the existing shop tab. A virtual list may move between the CLI's
 // selector check and its click. A fresh exact name lookup is navigation only.
 module.exports.selectExactRow=function selectExactRow(n,shop,doc,url){

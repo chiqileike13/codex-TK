@@ -235,7 +235,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   if(live.br&&live.shop===cfg.shop&&live.query===n&&!live.draft)br.cleanSearch()
  }
  focus()
- if(err==='cli-page-click'&&roster.find(p=>p.n===n)?.detail){direct.add(n);report.metrics.directReads=(report.metrics.directReads||0)+1}
+ if(err==='cli-page-click'&&!followJobs.has(n)&&roster.find(p=>p.n===n)?.detail){direct.add(n);report.metrics.directReads=(report.metrics.directReads||0)+1}
  else if(final){br.reset();wait(900)}})
  const since=Date.now()
  const detailSnapshots=catalog.data('detail-stats',{})

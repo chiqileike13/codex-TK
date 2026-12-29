@@ -228,8 +228,20 @@ function browser(cfg,existingOnly=false,metrics={}){
   if(a.query&&only.has(a.query)){cleanSearch();a=get()}
   if(only.has(name)){
    check(a.br&&!a.draft&&!a.query,'busy')
+   if(byAccount&&a.cid){
+    // A direct creator URL can leave the old profile pinned while the left
+    // pane navigates. Return to the same store's list before using search.
+    const url=routing.listEntry(get(),cfg.shop)
+    if(url){
+     try{page('visit','--url',url,'--wait-until','domcontentloaded','--timeout','17000')}
+     catch(e){if(e.message!=='cli-page-visit')throw e}
+     a=poll(x=>!x.cid&&x.menu&&x.br&&x.visible&&!x.query&&!x.draft&&Number.isInteger(x.count),18,'profile-not-ready')
+     metrics.profileResets=(metrics.profileResets||0)+1
+    }
+   }
    if(a.active){click('.core-menu-item:nth-child(1)');poll(x=>!x.active,6,'filter')}
    page('input','--selector','input[placeholder="搜索用户"]','--text',name)
+   if(byAccount)wait(1250)
    const v=poll(x=>x.query===name&&x.rows.some(r=>r.name===name),12)
    const selector='.arco-list-item:nth-child('+(v.rows.findIndex(x=>x.name===name)+1)+') [class^="uname-"]'
    if(!identity(v,name)){

@@ -59,4 +59,27 @@ test('an unverified claim cannot become a fake approval, another solicitation, o
   a.ok(!e.claimVerified&&!e.sampleStep);a.doesNotMatch(e.reply||'',/toque|solicite|aprovad|em análise/i)
  }
 })
+test('exact pending carbon model selects its own brief; no cross-use of the earlier inox guide or repeated question',()=>{
+ const C=mod(),p=person(),G=require('./creator-guide.cjs')
+ const title='Escada de aço carbono 3,1 m',sku='TG-3.1-C',proof={...q,title},products=[{title,pid,sku}]
+ const answer=C.confirm(p,proof,products,now)
+ a.equal(answer?.guide?.url,G.urls.find(s=>s.endsWith('/carbono-31/')))
+ a.match(answer.reply,/3,1 m/);a.match(answer.reply,/casa.*loja/)
+ a.ok(G.safe(G.attach(answer.reply,answer.guide,require('./inbox.cjs').valid),answer.guide,require('./inbox.cjs').valid))
+ a.ok(!C.confirm(p,{...proof,application:undefined,pid:undefined,skuId:undefined},products,now))
+ const {simulator}=require('./patrol-sim.cjs'),input=[{n,rows:structuredClone(p.thread.rows)}]
+ const sim=simulator({people:[p],records:{catalog:products},sampleLookup(names,stop,row){row({...proof,at:new Date().toISOString()})}})
+ const e=sim.round(input).events[0]
+ a.equal(e.status,'sent');a.equal(e.briefUrl,answer.guide.url)
+ a.ok(!e.reply.includes('inox-38'));a.equal(e.reply.split('https://').length,2)
+ sim.round(input);a.equal(sim.metrics().clicks,1)
+})
+test('an exact application between snapshots permits only the verified matching brief in a selected reply',()=>{
+ const {simulator}=require('./patrol-sim.cjs'),p=person(),C=mod()
+ const row=C.match(p,q,catalog,now)
+ p.samples=[row]
+ a.deepEqual(C.supplements([p],[]).map(x=>x.sku),[sku])
+ a.equal(C.supplements([p],[{n,stage:'已发货',pid}]).length,0)
+ a.equal(C.supplements([{...p,samples:[{...row,application:''}]}],[]).length,0)
+})
 

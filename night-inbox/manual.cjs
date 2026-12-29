@@ -35,7 +35,15 @@ const sr=require('./reliability.cjs')
 const next=require('./next-action.cjs')
 const audit=require('./audit.cjs'),tools=require('./patrol-tools.cjs')
 module.exports.execute=execute
-function execute(send,night=null,selection=null,scope=null){
+// Never feed a reviewed follow-up into the normal inbox or scheduled queue.
+// The caller supplies the exact prior receipt and the message/product anchor.
+module.exports.advance=jobs=>{
+ check(jobs instanceof Map&&jobs.size>0,'invalid-advance')
+ return execute(true,null,null,new Map([...jobs.keys()].map(n=>[n,null])),jobs)
+}
+function execute(send,night=null,selection=null,scope=null,advances=null){
+ if(advances)check(send&&!selection&&!night&&scope&&advances instanceof Map&&advances.size===scope.size&&
+  [...advances].every(([n,x])=>x?.name===n&&x.prior?.handle===n&&x.prior.status==='sent'&&x.action?.follow===true&&x.anchor&&scope.get(n)===null),'invalid-advance')
  if(scope)check(!night&&!selection&&send&&scope instanceof Map&&scope.size&&[...scope].every(([n,x])=>/^[a-z0-9_.]{1,64}$/.test(n)&&(!x||x.n===n&&/^[0-9a-f]{64}$/.test(x.digest)&&Date.parse(x.at)>0)),'invalid-scope')
  if(selection)check(!night&&selection instanceof Map&&selection.size>0,'invalid-selection')
  const f=x=>path.join(engine,x),cfg=read(f('local.json')),lock=f('running'),statePath=f('seen.json')
@@ -76,7 +84,7 @@ function execute(send,night=null,selection=null,scope=null){
  if(!sampleSkus.has(x.n))sampleSkus.set(x.n,[])
  sampleSkus.get(x.n).push(sku)
  }
- const roster=catalog.build().people
+ const roster=catalog.build(advances?{names:[...advances.keys()]}:{}).people
  const byName=new Map(roster.map(p=>[p.n,p])),tracksDB=catalog.data('product-track',{})
  const sampleStamp=Math.max(Date.parse(latestApplications?.at)||0,Date.parse(raw.at)||0)
  const progressByName=new Map(roster.map(p=>[p.n,p.tracks.filter(t=>t.stage==='待审核')]))
@@ -174,7 +182,24 @@ function execute(send,night=null,selection=null,scope=null){
  for(const x of all.rows.filter(x=>!work.includes(x)&&!night?.plan?.carry.some(e=>e.name===x.name)))report.events.push({name:x.name,status:'skip',beforeOpen:x,reason:x.preview.startsWith('[')?'平台卡片，无文字问题':/商品已添加|免费样品/.test(x.preview)?'平台状态通知':'仅表情或符号'})
  report.handles=[...new Set([...all.rows.map(x=>x.name),...(night?.plan?.carry||[]).map(e=>e.name)])];report.count=report.handles.length;report.cards=report.count-work.length-(night?.plan?.carry.length||0)
  // Do not merge proactive checks into the shop inbox snapshot or its source counts.
- if((night||scope)&&cfg.draftPolicy!=='offline'&&!all.gap&&!night?.plan&&Date.now()-Date.parse(report.start)<390000){
+ if(advances){
+  // Any new inbound takes priority. Never substitute an unreviewed reply.
+  for(const x of work)report.events.push({name:x.name,status:'changed',beforeOpen:x,reason:'列表有新消息，暂停原定跟进'})
+  work.length=0
+  for(const [n,job] of advances){
+   if(report.handles.includes(n))continue
+   report.handles.push(n)
+   const p=byName.get(n)
+   if(!p||held(n)||unresolved.has(n)||!require('./selected-follow.cjs').recheck(p,job,state)){
+    report.events.push({name:n,status:'skip',reason:'申请、回执或会话已变化，未发送'})
+    continue
+   }
+   followJobs.set(n,job)
+   work.push({name:n,preview:job.prior.reply,sources:['当款定向复核'],follow:true})
+  }
+  report.metrics.followChecks=followJobs.size
+  report.count=report.handles.length
+ }else if((night||scope)&&cfg.draftPolicy!=='offline'&&!all.gap&&!night?.plan&&Date.now()-Date.parse(report.start)<390000){
   const due=next.queue(roster,state,report.handles,Date.now(),scope?scope.size:3,n=>(!scope||!!scope.get(n))&&!held(n)&&!previous?.events?.some(e=>e.name===n&&e.beforeOpen?.follow&&e.status!=='sent'))
   for(const job of due){
    if(held(job.name))continue
@@ -190,7 +215,7 @@ function execute(send,night=null,selection=null,scope=null){
   report.count=report.handles.length
  }
  if(all.gap)report.error=all.gap;save()
- if(!all.gap&&!work.length)return scope?{file,counts:{},events:[]}:undefined
+ if(!all.gap&&!work.length&&!advances)return scope?{file,counts:{},events:[]}:undefined
  const matches=(a,n)=>a.shop===cfg.shop&&a.visible&&identity(a,n)&&a.can&&!a.fail&&a.button===1&&a.msgs.at(-1)?.side==='in'
  const continuity=require('./patrol-continuity.cjs')
  const readOnly=night?continuity.recoverRead(br,report.metrics,()=>sr.owns(lock)&&Date.now()-Date.parse(report.start)<450000):(_n,read)=>read()
@@ -213,7 +238,7 @@ function execute(send,night=null,selection=null,scope=null){
  report.collectionPolicy='incremental'
  const catchup=send&&(!!night||!!scope||process.argv.includes('--catchup'))
  const chunkSize=require('./offline-stage.cjs').chunkSize(!!selection||!!scope,catchup,work.length)
- for(let offset=0;offset<Math.max(1,work.length);){
+ for(let offset=0;offset<work.length;){
  jobs.length=0
  const blockStart=catchup&&!night?Date.now():Date.parse(report.start)
  const size=night?require('./offline-stage.cjs').nextBlock(Date.now()-blockStart,chunkSize):chunkSize
@@ -254,15 +279,18 @@ function execute(send,night=null,selection=null,scope=null){
   progressByName.set(n,current.tracks.filter(t=>t.stage==='待审核'))
   if(current.workflow.conflict&&!selection?.get(n)?.boundary){r.status='held';r.reason='最新会话与规则冲突';continue}
  }
+ if(advances&&(!x.follow||last.side!=='out'||!freshThread||!advances.has(n))){
+  r.status='changed';r.reason='会话有新变化或未读全，未发送';continue
+ }
  if(x.follow&&last.side==='out'){
-  const job=followJobs.get(n),quick=current&&next.continuation(current,job.prior)
+  const job=followJobs.get(n),quick=current&&(advances?require('./selected-follow.cjs').recheck(current,job,state):next.continuation(current,job.prior))
   if(!quick||quick.reply!==job.action.reply||quick.track!==job.action.track||!last.body||!last.body.endsWith(job.prior.reply)){
    r.status='skip';r.reason='最新会话不再满足跟进条件';continue
   }
   const part='follow:'+sr.digest([n,last.body]),expected=sr.plan(cfg,n,a,part),k='follow-'+expected.id
   if(state[k]){r.status='seen';r.reason='本周期已有跟进记录';continue}
   r.id=k;r.progressStep=quick.step;r.dispatch='local';r.status='queued'
-  jobs.push({r,n,k,sig:signature(m),item:{mayInvite:false},current,expected,remember:()=>{},quick})
+  jobs.push({r,n,k,sig:signature(m),item:{mayInvite:false},current,expected,remember:()=>{},quick,guide:advances?quick.guide:undefined})
   continue
  }
  if(last.side==='out'){
@@ -480,6 +508,7 @@ function execute(send,night=null,selection=null,scope=null){
  }
  try{
  if(held(n)){r.status='held';continue}
+ if(advances&&(!followJobs.has(n)||!require('./selected-follow.cjs').recheck(current,followJobs.get(n),state))){r.status='changed';r.reason='当款信息已变，未发送';continue}
  if(job.quick?.track&&current?.tracks.some(t=>t.id===job.quick.track&&t.expiresAt<=Date.now())){r.status='changed';r.reason='当款申请已到期，重新核对';continue}
  if(Date.now()-blockStart>(night?510000:1440000)){report.error='time-budget';break}
  const localThread=f('threads/'+n+'.json')

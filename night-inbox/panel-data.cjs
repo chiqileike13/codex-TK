@@ -67,7 +67,7 @@ function build({names:requested}={}){
  for(const n of Object.keys(works))if(wantedName(n))person(n)
  for(const [n,o] of Object.entries(ops))if(o.priority&&wantedName(n))person(n).priority=true
  const recentPending=data('pending-verified',null)
- const pendingOnly=recentPending&&Date.parse(recentPending.at)>Date.parse(raw.at)
+ const pendingOnly=recentPending&&Date.parse(recentPending.at)>Date.parse(raw.pendingAt||raw.at)
  if(pendingOnly){raw.stages['待审核']=recentPending.stages['待审核'];raw.pendingRecords=recentPending.pendingRecords;raw.pendingAt=recentPending.at}
  const gapRun=data('gap-run'),translations=data('translations'),edits=data('context-zh'),resolved=data('resolved-duplicates'),{convert}=require('./translate.cjs')
  const checks=data('stage-checks')
@@ -76,7 +76,7 @@ function build({names:requested}={}){
  if(fresh)for(const r of contentRows)person(r.n).samples.push({stage:r.stage,title:r.title,pid:r.pid,skuId:r.skuId,application:r.id,followers:r.cells[2],source:'样品履约',deadline:''})
  for(let s of samples(raw,wanted)){
  const verified=checks[s.n]
- if(s.stage==='待审核'&&verified?.title===s.title&&Date.parse(verified.at)>Date.parse(pendingOnly?recentPending.at:raw.at)){
+ if(s.stage==='待审核'&&verified?.title===s.title&&Date.parse(verified.at)>Date.parse(pendingOnly?recentPending.at:(raw.pendingAt||raw.at))){
  s.stage=verified.stage;s.deadline='';s.source=verified.raw+' · 单独核实'
  }
  if(fresh&&(inScope(s)||s.stage==='待发货'&&contentRows.some(r=>r.n===s.n&&(s.pid?r.pid===s.pid:r.title===s.title))))continue
@@ -405,8 +405,8 @@ function build({names:requested}={}){
  require('./workflow-view.cjs').classify(p,receiptPending)
  if(p.creatorDetail?.similar)delete p.creatorDetail.similar
  }
- if(scope)return {pendingAt:pendingOnly?recentPending.at:raw.at,at:raw.at,contentAt:content.at,people:[...scope].map(n=>map.get(n)).filter(Boolean),report:{receiptPending,unanswered:unanswered.filter(included)}}
- return {pendingAt:pendingOnly?recentPending.at:raw.at,sampleLive:data('live-counts',null),contentAt:content.at,report:{inboxReview,reviews:[...reviews].sort((a,b)=>Number(!!map.get(b)?.fastFollow)-Number(!!map.get(a)?.fastFollow)),batchReceipt:data('batch-receipt',null),platform,receiptPending,latestUsage,replied,noReply,unanswered,tokenCount,note:audit.note,scan:audit.count??scan,sent:sentNames.length,usage:newer?audit.brief?.usage:usage,start:audit.start||start,pending,why,issues,followup,done,missing,sources:audit.sources,stats:audit.stats,checked,sentNames,manual,skip,previous:prior?.at,newNames:prior?[...map.values()].filter(p=>p.stages.includes('待审核')&&!old.has(p.n)).map(p=>p.n):null},watchAt:watch.inboxAt||watch.at,at:raw.at,counts:raw.counts,warning:raw.warning,csv:base.length,finance:extra.at,people:[...map.values()],inbox,sync:data('status')}
+ if(scope)return {pendingAt:pendingOnly?recentPending.at:(raw.pendingAt||raw.at),at:raw.at,contentAt:content.at,people:[...scope].map(n=>map.get(n)).filter(Boolean),report:{receiptPending,unanswered:unanswered.filter(included)}}
+ return {pendingAt:pendingOnly?recentPending.at:(raw.pendingAt||raw.at),sampleLive:data('live-counts',null),contentAt:content.at,report:{inboxReview,reviews:[...reviews].sort((a,b)=>Number(!!map.get(b)?.fastFollow)-Number(!!map.get(a)?.fastFollow)),batchReceipt:data('batch-receipt',null),platform,receiptPending,latestUsage,replied,noReply,unanswered,tokenCount,note:audit.note,scan:audit.count??scan,sent:sentNames.length,usage:newer?audit.brief?.usage:usage,start:audit.start||start,pending,why,issues,followup,done,missing,sources:audit.sources,stats:audit.stats,checked,sentNames,manual,skip,previous:prior?.at,newNames:prior?[...map.values()].filter(p=>p.stages.includes('待审核')&&!old.has(p.n)).map(p=>p.n):null},watchAt:watch.inboxAt||watch.at,at:raw.at,counts:raw.counts,warning:raw.warning,csv:base.length,finance:extra.at,people:[...map.values()],inbox,sync:data('status')}
 }
 module.exports={build,data,orders,samples,csv,safe}
 

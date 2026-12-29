@@ -201,6 +201,11 @@ function inspectIndex(pages,expected){
  if(total!==expected)checkPages.add(pages.length)
  return [...checkPages].sort((a,b)=>a-b)
 }
+function currentPending(d,counts,now=Date.now()){
+ const age=now-Date.parse(d?.at),tab=counts.find(x=>/^待审核\n\d+$/.test(x))
+ if(!tab||!d?.counts?.includes(tab)||!(age>=0&&age<900000)||!Array.isArray(d.pendingRecords)||d.stages?.待审核?.length!==2*d.pendingRecords.length)return false
+ try{require('./pending-list.cjs').verify(d.pendingRecords,Number(tab.split('\n')[1]));return true}catch{return false}
+}
 function sync(){
  yieldToPatrol()
  const {sample:execute}=page()
@@ -215,6 +220,12 @@ function sync(){
  let data={at:new Date(),counts:v.counts,stages:{},warning:v.head.match(/.{0,8}订单生成失败/)?.[0]}
  for(const stage of ['待审核','待发货','已发货','处理中','已完成']){
   yieldToPatrol()
+  if(stage==='待审核'&&process.env.TK_FULFILLMENT_ONLY==='1'){
+   const recent=read(file('pending-verified'))
+   check(currentPending(recent,v.counts),'待审核索引已变化，请重新核查')
+   data.pendingAt=recent.at;data.pendingRecords=recent.pendingRecords;data.stages[stage]=recent.stages[stage]
+   continue
+  }
   if(data.counts.some(x=>x===stage+'\n0')){data.stages[stage]=[];continue}
   if(!get().tabs.some(x=>x.startsWith(stage)))s('Array.from(document.querySelectorAll(".pulse-tabs-pane-title")).find(x=>x.offsetWidth&&x.innerText.trim().split("\\n")[0]==='+JSON.stringify(stage)+').click();true');wait(2000)
  const choose=(pattern,label)=>{
@@ -336,10 +347,14 @@ function sync(){
  }
  const parsed=require('./panel-data.cjs').samples(data)
  check(parsed.every(x=>x.title)&&parsed.length===Object.entries(data.stages).reduce((n,[stage,a])=>n+a.filter(x=>x.length>1).reduce((t,x)=>t+(['待审核','待发货'].includes(stage)?Number(x.at(-1).match(/([0-9]+)\s*条申请/)?.[1]||parseInt(x.at(-1))):1),0),0),'样品资料未完整解析')
+ if(data.pendingAt){
+  const latest=read(file('pending-verified'))
+  check(latest.at===data.pendingAt&&currentPending(latest,get().counts),'待审核索引已变化，请重新核查')
+ }
  data.at=new Date()
  require('./panel-control.cjs').step('核对样品',5,5);if(fs.existsSync(file('samples')))atomic(file('previousSamples'),read(file('samples')))
  atomic(file('samples'),data)
- if(data.pendingRecords)atomic(file('live-counts'),pending.withIndex(read(file('live-counts')),data))
+ if(data.pendingRecords)atomic(file('live-counts'),pending.withIndex(read(file('live-counts')),{...data,at:data.pendingAt||data.at}))
 }
 function reopenSamples(){
  const tabs=cli('page','list','--store-id',cfg.store).pages.filter(p=>{
@@ -388,7 +403,7 @@ function stableSync(run=sync,reopen=reopenSamples){
   return retryIndex(run)
  }
 }
-module.exports={snapshot,page,file,sync,preferFifty,stableSync,reopenSamples,groupPage,grouped,nearPatrol,resumePage,resumeRows,canResume,inspectIndex}
+module.exports={snapshot,page,file,sync,preferFifty,stableSync,reopenSamples,groupPage,grouped,nearPatrol,resumePage,resumeRows,canResume,inspectIndex,currentPending}
 if(require.main===module){
  const lock=path.join(engine,'running'),guard=require('./reliability.cjs')
  yieldToPatrol()

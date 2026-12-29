@@ -309,10 +309,12 @@ function reopenSamples(){
   p=>cli('page','exec','--store-id',cfg.store,'--target-id',p.targetId,'--request-timeout','5s','--base64',Buffer.from('!!document.body').toString('base64')).result)
   ||require('./shop-page.cjs').idleLauncher(current,cfg.shop,require('./reliability.cjs').owns(path.join(engine,'running')),
     p=>cli('page','exec','--store-id',cfg.store,'--target-id',p.targetId,'--request-timeout','5s','--base64',Buffer.from(idle).toString('base64')).result)
+  ||require('./shop-page.cjs').sampleLauncher(current,cfg.shop,require('./reliability.cjs').owns(path.join(engine,'running')),
+    p=>cli('page','exec','--store-id',cfg.store,'--target-id',p.targetId,'--request-timeout','5s','--base64',Buffer.from(idle+'&&!document.querySelector("[role=dialog],.core-modal-wrapper")').toString('base64')).result)
  check(source,'未找到可用的同店页面')
  const url=new URL('https://seller-br.tiktok.com/affiliate/sample/sample-request')
  url.searchParams.set('shop_id',cfg.shop);url.searchParams.set('shop_region','BR')
- const safe=new URL(source.url).pathname==='/affiliate/im'?'location.origin==="https://seller-br.tiktok.com"&&location.pathname==="/affiliate/im"&&new URL(location.href).searchParams.get("shop_id")==='+JSON.stringify(cfg.shop)+'&&'+idle:'true'
+ const safe='location.origin==="https://seller-br.tiktok.com"&&location.pathname==='+JSON.stringify(new URL(source.url).pathname)+'&&new URL(location.href).searchParams.get("shop_id")==='+JSON.stringify(cfg.shop)+'&&'+idle+'&&!document.querySelector("[role=dialog],.core-modal-wrapper")'
  check(cli('page','exec','--store-id',cfg.store,'--target-id',source.targetId,'--base64',Buffer.from('(()=>{if(!('+safe+'))return false;window.open('+JSON.stringify(url.href)+',"_blank","noopener,noreferrer");return true})()').toString('base64')).result,'同店页面正在操作')
  wait(2300)
  const next=cli('page','list','--store-id',cfg.store).pages.filter(p=>{const u=new URL(p.url);return u.origin===url.origin&&u.pathname===url.pathname&&u.searchParams.get('shop_id')===cfg.shop&&!current.some(x=>x.targetId===p.targetId)})

@@ -29,11 +29,12 @@ function sampleTarget(tabs,explicit,cached,ready,reopen){
  for(const x of ordered)if(ready(x))return x
  return reopen()
 }
-function idleLauncher(tabs,shop,locked,idle){
+const sampleLauncher=(tabs,shop,locked,idle)=>idleLauncher(tabs,shop,locked,idle,'/affiliate/sample/sample-request')
+function idleLauncher(tabs,shop,locked,idle,pathname='/affiliate/im'){
  if(!locked)return
  const im=tabs.filter(t=>{
-  try{const u=new URL(t.url);return u.origin==='https://seller-br.tiktok.com'&&u.pathname==='/affiliate/im'&&u.searchParams.get('shop_id')===shop}catch{return false}
+  try{const u=new URL(t.url);return u.origin==='https://seller-br.tiktok.com'&&u.pathname===pathname&&u.searchParams.get('shop_id')===shop}catch{return false}
  })
  if(im.length===1&&idle(im[0]))return im[0]
 }
-module.exports={responsive,readReady,sampleTarget,idleLauncher}
+module.exports={responsive,readReady,sampleTarget,idleLauncher,sampleLauncher}

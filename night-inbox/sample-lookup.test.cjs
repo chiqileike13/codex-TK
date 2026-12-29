@@ -2,6 +2,14 @@
 const {test}=require('node:test'),a=require('node:assert/strict')
 const n='example.one',mod=()=>require('./sample-lookup.cjs')
 const empty={n,q:n,tab:'全部',loaded:true,candidates:[],empty:true,busy:false,filtered:false,error:false}
+test('default nickname, all channels and page size do not filter the list, operator filters still block',()=>{
+ const field=(placeholder,value,select=true)=>({placeholder,value,select})
+ const controls=[field('','达人昵称'),field('申请渠道','全部'),field('','50/页'),field('请选择','',false)]
+ a.equal(mod().filtered(controls,false),false)
+ a.equal(mod().filtered(controls,true),true)
+ for(const c of [field('申请渠道','定向合作'),field('','商品名称'),field('','50/页',false),field('申请日期','今天'),field('商品','全部')])
+  a.equal(mod().filtered([...controls,c],false),true)
+})
 test('new search needs a completed loading cycle and explicit empty state, not an empty DOM',()=>{
  a.equal(mod().resolve(n,empty).hit,false)
  for(const change of [{q:'other'},{tab:'待审核'},{loaded:false},{busy:true},{empty:false},{error:true},{filtered:true},{candidates:['example.one2']},{candidates:null}])

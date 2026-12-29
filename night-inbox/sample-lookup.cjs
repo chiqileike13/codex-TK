@@ -22,15 +22,25 @@ function pending(scope,active,done){
   return !active.has(n)&&!valid
  })
 }
-function lookupPage(shop,mode,n,old){
+function filtered(fields,tags){
+ return !!tags||fields.some(({value,placeholder,select})=>{
+  const s=value.trim()
+  if(!s)return false
+  if(!select)return true
+  if(placeholder==='申请渠道')return s!=='全部'
+  return !!placeholder||!(s==='达人昵称'||/^\d{1,3}\s*\/\s*页$/.test(s))
+ })
+}
+function lookupPage(shop,mode,n,old,hasFilters){
  const all=s=>Array.from(document.querySelectorAll(s)),active=()=>all('.core-tabs-header-title-active').map(el=>el.innerText.split('\n')[0])
  const input=document.querySelector('input[placeholder="搜索达人昵称"]')
  if(location.origin!=='https://seller-br.tiktok.com'||location.pathname!=='/affiliate/sample/sample-request'||
   new URL(location.href).searchParams.get('shop_id')!==shop||!input||!active().includes('免费样品')||
   document.querySelector('[role=dialog],.core-modal-wrapper,input:focus,textarea:focus'))return
  const busy=()=>!!document.querySelector('.core-spin-loading,.core-spin-icon,.core-table-loading,[aria-busy=true]')
- const filtered=all('input:not([type=checkbox]):not([type=radio])').some(i=>i!==input&&i.value.trim()!=='')||
-  !!document.querySelector('.core-select-view-value:not(.core-select-view-placeholder) .core-tag')
+ const fields=all('input:not([type=checkbox]):not([type=radio])').filter(i=>i!==input)
+ const filtered=hasFilters(fields.map(i=>({value:i.value,placeholder:i.placeholder,select:i.matches('.core-select-view-input')})),
+  !!document.querySelector('.core-select-view-value:not(.core-select-view-placeholder) .core-tag,.core-input-tag-inner .core-tag'))
  if(mode==='check')return {q:input.value,tab:active().at(-1),busy:busy(),filtered}
  if(mode==='tab'){
   if(input.value||busy()||filtered||!['全部','待审核','已取消','处理中','待发货','已发货','已完成'].includes(n))return false
@@ -90,7 +100,7 @@ function run(scopeFile,outFile){
   const surface=sync.page()
   call=(mode,n='',old='')=>{
    assert(R.owns(lock),'lost lock')
-   return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+')')
+   return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+','+filtered.toString()+')')
   }
   const start=call('check')
   assert(start&&!start.busy&&!start.q&&!start.filtered,'filter or operator active')
@@ -126,6 +136,6 @@ function run(scopeFile,outFile){
  }
  return {checked,remaining:queue.length-checked,cached:Object.keys(done).length}
 }
-module.exports={pending,resolve,run}
+module.exports={pending,resolve,run,filtered}
 if(require.main===module)console.log(run(process.argv[2],process.argv[3]))
 

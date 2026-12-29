@@ -133,6 +133,18 @@ test('lookup outage retains a business-only request for recheck instead of a spe
  a.equal(run().status,'sent');a.equal(run().status,'seen')
  a.equal(io.metrics().clicks,1)
 })
+test('first contact added by this exact capture starts from the new local row and respects a newly discovered hold',()=>{
+ const p={...person(inb('Tenho interesse!')),firstContact:true}
+ const x=trial(p)
+ a.equal(x.run().sampleStep,'first');a.equal(x.io.metrics().clicks,1)
+ const held=trial({...p,reviewHold:true})
+ held.run();a.equal(held.io.metrics().clicks,0);a.deepEqual(held.keys,[])
+})
+test('a completed lookup is not lost when a later sample search times out',()=>{
+ const first=person(inb('Tenho interesse!')),name='creator.two',second={...first,n:name,thread:{...first.thread,n:name}}
+ const results=mod().stage([first,second],{},{now,lookup(keys,stop,row){row(q);throw Error('sample-session-timeout')}})
+ a.equal(results.get(n)?.action?.sampleStep,'first');a.equal(results.get(name)?.reason,'lookup-unverified')
+})
 test('never send on input change; uncertain click is only inspected on re-entry',()=>{
  const x=trial(person(inb('Topo sim')),{changeBeforeSend:true})
  a.equal(x.run().status,'changed');a.equal(x.io.metrics().clicks,0)

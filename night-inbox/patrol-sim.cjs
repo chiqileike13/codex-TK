@@ -25,6 +25,14 @@ function simulator({freezeOnOpen,freeze=false,draftPolicy='local-templates',lega
   './reliability.cjs':{...require('./reliability.cjs'),acquire(){},owns:()=>true,release(){},begin(x){if(!x.allowed||x.expected.id!==x.current.id||x.state[x.k])throw Error('blocked');x.state[x.k]={handle:x.n,status:'pending',reply:x.pt,at:new Date().toISOString(),intent:{...x.expected,draftHash:x.draftHash}};x.save()}}
  }
  fake['node:fs']=fake.fs
+ // A first-contact actor only becomes visible to the panel after the
+ // in-memory chat capture, as in an actual incremental round.
+ const build=fake['./panel-data.cjs'].build
+ fake['./panel-data.cjs'].build=opts=>{
+  const snapshot=build(opts)
+  snapshot.people=snapshot.people.filter(p=>!p.firstContact||opts?.names?.includes(p.n)&&[...files.keys()].some(key=>key.endsWith('threads/'+p.n+'.json')||key.endsWith('threads\\'+p.n+'.json')))
+  return snapshot
+ }
  // Exercise the actual eligibility and pre-send checks, never the live sample tab.
  const inv=require('./sample-invite.cjs')
  fake['./sample-invite.cjs']={...inv,stage:(p,state,opts)=>inv.stage(p,state,{...opts,lookup:sampleLookup})}

@@ -23,6 +23,15 @@ function prepare(p,state,d,now=Date.now()){
  const open=N.available(p).filter(t=>t.id&&t.expiresAt>now)
  const t=open.find(t=>t.sku===d.sku),target=N.target(p,open)
  const out=rows.filter(r=>r.side==='out').map(x=>x.body||'').concat(sent.map(([,s])=>s.reply))
+ if(d.kind==='application'){
+  if(open.length||d.reply||d.guide||d.sku)return
+  const a=require('./sample-invite.cjs').action(p,d.lookup,now,{selected:true,prior:sent.map(([,s])=>s.reply),lead:d.lead,leadZh:d.leadZh})
+  if(!a||!valid(a.reply)||guard.unsafeReply(a.reply)||/[?？]/.test(a.reply)||!N.mayRequest(p,a.reply)||
+    out.some(s=>clean(s).includes(clean(a.reply)))||tools.repeatQuestion(rows,a.reply))return
+  const action={...a,follow:true,reason:d.reason}
+  const anchor=R.digest([p.n,receipt,prior.at,prior.reply,rows.map(x=>[x.side,messageKey(x),(x.pics||[]).map(reference)]),d.lookup,action])
+  return {name:p.n,prior,receipt,action,anchor,d}
+ }
  if(!open.length||p.workflow.waiting&&(d.kind!=='brief'||/\?|me avisa|me mande/i.test(d.reply)))return
  let action
  if(d.kind==='official'){

@@ -20,6 +20,16 @@ function proof(q,n,now=Date.now()){
  if(q.hit===true&&q.empty===false&&q.candidates===1&&q.stage==='已过期'&&q.title?.trim())return 'renew'
 }
 const yes=/\b(?:topo|tenho interesse|quero (?:sim|gravar|realizar|fazer|divulgar|participar)|aceito (?:sim|a parceria|participar)|adoraria (?:fazer|gravar|participar)|posso fazer|vamos fazer (?:a |uma )?parceria|vou solicitar a amostra|pretendo (?:gravar|fazer o video)|preciso de uma amostra|poderia mandar uma|manda uma (?:a?mostra)|me manda.{0,36}(?:gravar|video)|me manda (?:a|uma) escada|(?:envia|manda) (?:uma |a |essa )?escada (?:que eu|pra|para)|(?:gostaria|quero|preciso) (?:de )?(?:uma |a )?amostra)\b/
+// Match the whole inbound turn. A positive opener must not hide an unrelated
+// question, a prior request, a condition or an objection later in the turn.
+function direct(s){
+ const body=s.replace(/^(?:(?:oi|ola|bom dia|boa tarde|boa noite|tudo bem)[!,. ]+)+/,'')
+   .replace(/[!. ,\p{Extended_Pictographic}\uFE0F]+$/gu,'')
+ const question=body.replace(/^(?:eu )?(?:topo(?: sim)?|tenho interesse|quero sim|aceito sim)[.,! ]+(?:e )?/,'')
+ if(/^(?:(?:como|onde) (?:faco (?:pra|para) |posso |consigo )?(?:pedir|solicitar|receber)|(?:posso|consigo) (?:pedir|solicitar|receber)|(?:voces? )?(?:enviam|mandam|fornecem)) (?:uma |a )?amostra(?: gratis| gratuita)?(?: da escada)?[!? .]*$/.test(question))return 'asks'
+ if(/^(?:eu )?(?:topo(?: sim| a parceria)?|tenho interesse(?: sim| na parceria| em fazer (?:uma |a )?parceria)?|aceito (?:sim|a parceria|participar)|quero (?:sim|participar)|(?:quero|gostaria de|adoraria) fazer (?:uma |a )?parceria(?: com voces?)?|vou solicitar a amostra(?: entao)?|topo gravar(?: um video)?(?: (?:da|com a) escada)?)$/.test(body))return 'accepts'
+ if(/^(?:eu )?(?:quero|gostaria de|preciso de|tenho interesse em receber) (?:(?:pedir|solicitar|receber) )?(?:uma |a )?amostra(?: gratis| gratuita)?(?: da escada)?(?: (?:para|pra) (?:gravar|fazer) (?:(?:o|um) )?video)?$/.test(body))return 'requests'
+}
 function intent(p,{selected=false,prior=[]}={}){
  if(!p?.n||!p.workflow||p.thread?.n!==p.n||!p.thread.full||p.thread.failed||p.thread.draft||p.reviewHold||p.draftOnly||
     p.workflow.conflict||p.workflow.declined||p.workflow.life||p.creative?.stage==='暂停联系'||p.samples?.length||
@@ -42,7 +52,9 @@ function intent(p,{selected=false,prior=[]}={}){
   const after=rows.slice(index+1)
   if(after.some(r=>r.side==='out'&&guided(r.body)&&renewal.test(fold(r.body)))||prior.some(x=>renewal.test(fold(x))&&guided(x)))return
   const end=after.findIndex(r=>r.side==='in'&&ended.test(fold(r.body)))
-  if(end<0||after.slice(end).some(r=>r.side==='in'&&claim.test(fold(r.body))))return
+  if(end<0||after.some(r=>r.side==='in'&&(claim.test(fold(r.body))||/\b(?:(?:fiz|enviei|mandei|abri|tenho) (?:outro|outra|nov[oa])|nao (?:tenho mais interesse|precisa mais|preciso mais)|pedido pendente|pedido em andamento)\b/.test(fold(r.body)))))return
+  if(!selected&&(!/\b(?:posso|consigo|gostaria de|quero) (?:fazer (?:um novo pedido|uma nova solicitacao)|(?:pedir|solicitar) (?:outra|de novo|novamente))\b|\b(?:ainda tenho interesse|continuo interessad[oa]|tenho interesse na parceria)\b/.test(recent)||
+    /(?:outr[ao] (?:produto|modelo|escada)|nao (?:preciso|quero|tenho|precisa)|\d[,.]\d\s*m\b)/.test(recent)))return
   if(!selected&&/preco|problema|taxa|como (?:faco|vai)|onde esta|envio|entrega|aprovacao|estoque|link|produto errado|nao consigo|reprov/.test(recent))return
   return {kind:'renew',category,card:rows[index].body}
  }
@@ -50,13 +62,11 @@ function intent(p,{selected=false,prior=[]}={}){
  const scene=/sim estou construindo/.test(s)&&/vitrine/.test(offer)&&/ideia/.test(offer)
  const experience=/fornece amostra gratis/.test(s)&&/trabalhei.{0,20}escadas/.test(s)
  const request=/faco o video.{0,30}dia a dia/.test(s)&&/uso escada/.test(s)
- const asks=/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[,!. ]+)?(?:(?:como|onde) (?:faco (?:pra|para) |posso |consigo )?(?:pedir|solicitar|receber)|(?:posso|consigo) (?:pedir|solicitar|receber)|(?:voces? )?(?:enviam|mandam|fornecem)) (?:uma |a )?amostra(?: gratis)?(?: da escada)?[!? .]*$/.test(recent)
- if(!asks&&!yes.test(s)&&!(selected&&(scene||experience||request)))return
+ const mode=direct(recent),asks=mode==='asks'
+ if(!mode&&!yes.test(s)&&!(selected&&(scene||experience||request)))return
  if(!selected){
   // Never let the invitation replace a real question, attachment, negotiation or negative.
-  if(!category||rows.slice(rows.findLastIndex(r=>r.side==='out')+1).some(r=>r.image||r.pics?.length||!r.body))return
-  const clean=recent.replace(/^(?:(?:oi|ola|boa tarde|bom dia|boa noite|tudo bem)[!,. ]+)+/,'').replace(/[!. ,\p{Extended_Pictographic}\uFE0F]+$/gu,'')
-  if(!asks&&!/^(?:(?:eu )?(?:topo(?: sim| a parceria)?|tenho interesse(?: sim| na parceria)?|aceito (?:sim|a parceria|participar)|quero (?:sim|participar|fazer a parceria)|adoraria fazer uma parceria|quero (?:uma |a )?amostra(?: gratis)?|vou solicitar a amostra(?: entao)?|topo gravar(?: um video)?(?: (?:da|com a) escada)?))$/.test(clean))return
+  if(!mode||!category||!hasLadder&&/\bescada\b/.test(recent)||rows.slice(rows.findLastIndex(r=>r.side==='out')+1).some(r=>r.image||r.pics?.length||!r.body))return
  }
  if(!category&&!(selected&&hasIpad&&hasMac&&!hasLadder))return
  if((hasIpad||hasMac)&&/nao tenho|incompativel|outro modelo/.test(s))return
@@ -114,14 +124,14 @@ function stage(people,state,{lookup,stop=()=>false,now}={}){
    found.set(q.n,found.has(q.n)?null:q)
   })
  }catch{
-  // The search may have timed out or an operator may have taken over the tab.
-  // Do not auto-invite from a stale or incomplete session.
-  return result
+  // Retain only complete per-actor proofs already returned by the adapter.
+  // Missing actors remain unverified and must be checked on a future turn.
  }
  for(const [n,q] of found){
   if(!q)continue
   const a=action(byName.get(n),q,now??Date.now(),{prior:prior.get(n)})
-  result.set(n,a?{action:a,lookup:q}:{reason:q.hit?'application-on-file':'lookup-unverified',lookup:q})
+  const freshEmpty=proof(q,n,now??Date.now())==='first'
+  result.set(n,a?{action:a,lookup:q}:{reason:freshEmpty?'expiry-unconfirmed':q.hit&&fresh(q,n,now??Date.now())?'application-on-file':'lookup-unverified',lookup:q})
  }
  return result
 }

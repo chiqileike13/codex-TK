@@ -382,6 +382,9 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const canReview=(!state[k]||['manual','video'].includes(state[k].status))&&snapshot.extra.full
  const request=invitePlans.get(n)
  if(request)r.sampleCheck={status:request.lookup?.stage||request.reason||'未查到申请',at:request.lookup?.at}
+ if(canReview&&request?.reason==='lookup-unverified'){
+  r.status='read-error';r.error='sample-lookup-incomplete';r.reason='申请状态未读全，保留来信下轮复核';continue
+ }
  if(canReview&&current&&request?.action&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
   const quick=request.action
   r.sampleStep=quick.sampleStep;r.progressStep=quick.step;r.sampleAt=request.lookup.at;r.replyZh=quick.zh

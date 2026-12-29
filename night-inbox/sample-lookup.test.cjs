@@ -58,6 +58,13 @@ test('a pending countdown is not the product, and only an exact pending record m
  const group={n,items:[item],ids:[item.id],count:1,more:false}
  a.equal(m.resolve(n,x).title,title)
  a.equal(m.resolve(n,{...x,group}).application,item.id)
+ for(const remaining of [60000,'60000',0]){
+  const checked=m.resolve(n,{...x,group:{...group,items:[{...item,remaining}]}})
+  a.equal(checked.expiresAt,Date.parse(checked.at)+Number(remaining))
+ }
+ for(const remaining of [null,undefined,'','6 days',-1]){
+  a.equal(m.resolve(n,{...x,group:{...group,items:[{...item,remaining}]}}).expiresAt,undefined)
+ }
  for(const bad of [{n:'other'},{more:true},{count:2},{ids:[]},{items:[{...item,status:20}]},{items:[{...item,title:'Escada 5 m'}]}])a.equal(m.resolve(n,{...x,group:{...group,...bad}}).application,undefined)
  a.ok(!m.resolve(n,{...x,details:'剩余 6 天\n待审核'}).title)
  a.ok(!m.resolve(n,{...x,details:'Escada 1\n待审核\nEscada 2\n已取消'}).title)

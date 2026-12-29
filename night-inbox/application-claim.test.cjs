@@ -9,6 +9,15 @@ function person(t='Solicitei'){
  return {n,workflow:{},tracks:[],samples:[],thread:{n,rows,full:true},creative:{},works:[]}
 }
 const mod=()=>require('./application-claim.cjs')
+test('a verified claim carries the platform expiry through to follow-up, never an invented deadline',()=>{
+ const C=mod(),expiresAt=now+3600000
+ const s=C.match(person(),{...q,expiresAt},catalog,now)
+ a.equal(s.expiresAt,expiresAt)
+ a.equal(C.match(person(),q,catalog,now).expiresAt,undefined)
+ a.equal(C.match(person(),{...q,expiresAt:now},catalog,now),undefined)
+ a.equal(C.match(person(),{...q,expiresAt:'tomorrow'},catalog,now),undefined)
+ a.equal(C.visible(s,new Date(now-60000).toISOString(),[],expiresAt),undefined)
+})
 test('only a new product claim after guidance, not a repeat, service question or approval, triggers a check',()=>{
  const C=mod()
  for(const s of ['Solicitei','Fiz o pedido, muito obrigado!','Pedi a amostra grátis.','Já solicitei 😊','Acabei de fazer o pedido'])a.ok(C.reported(person(s)),s)

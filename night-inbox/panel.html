@@ -756,11 +756,16 @@ function hydratePending(view){
  if(claims.size)for(const p of view.people){
   const x=claims.get(p.n),s=x?.sample
   if(!s||s.n!==p.n||s.stage!=='待审核'||p.samples?.length||x.track?.pid!==s.pid||x.track?.sku!==s.sku||
+     s.expiresAt!=null&&(!Number.isSafeInteger(s.expiresAt)||s.expiresAt<=Date.now())||
      ![s.pid,s.skuId,s.application].every(v=>typeof v==='string'&&/^\d{15,23}$/.test(v))||
      !(Date.parse(s.at)>Date.parse(view.pendingAt))||!(Date.now()>=Date.parse(s.at)&&Date.now()-Date.parse(s.at)<86400000))continue
-  p.samples=[s];p.stages=[s.stage];p.tracks=[x.track]
-  if(!p.workflow?.conflict&&!p.workflow?.life&&!p.inboxPreview&&!p.workflow?.eligible){
-   p.workflow={...p.workflow,sku:s.sku,stage:s.stage,type:x.next||'核对当款'}
+  const active=!p.workflow?.conflict&&!p.workflow?.life&&!p.reviewHold&&!p.inboxPreview&&!p.workflow?.declined
+  const eligible=!!(active&&x.track.recommended&&x.track.routes?.length&&!x.track.deferred&&!x.track.incompatible)
+  p.samples=[s];p.stages=[s.stage];p.tracks=[{...x.track,recommended:eligible}]
+  if(active&&!p.workflow?.eligible){
+   p.workflow={...p.workflow,sku:s.sku,eligible,stage:eligible?'建议通过':p.workflow?.waiting?'等待回复':s.stage,
+    type:eligible?'主管审批':p.workflow?.waiting?p.workflow.type:x.next||'核对当款'}
+   if(eligible)p.workflow.waiting=false
   }
  }
  const index=view.sampleLive?.pendingIndex

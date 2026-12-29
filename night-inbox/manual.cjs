@@ -267,6 +267,20 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  // replies and outbound follow-ups already have their own exact scope and proof.
  const possible=[]
  if(!selection&&!scope&&!all.gap&&cfg.draftPolicy!=='offline'){
+  // The initial roster predates this chunk. Only materialize brand-new
+  // handles from the successfully persisted capture, never a placeholder.
+  const added=candidates.filter(n=>{
+   if(byName.has(n)||unresolved.has(n)||held(n))return false
+   try{return staged(n).extra.full===true}catch{return false}
+  })
+  if(added.length){
+   const exact=new Set(added)
+   for(const p of catalog.build({names:added}).people){
+    if(!exact.has(p.n)||byName.has(p.n)||p.thread?.n!==p.n||!p.thread.full)continue
+    byName.set(p.n,p);roster.push(p)
+    if(p.workflow?.conflict||p.reviewHold||p.draftOnly)blocked.add(p.n)
+   }
+  }
   for(const n of candidates){
    if(followJobs.has(n)||unresolved.has(n)||applicants.has(n)||held(n))continue
    try{

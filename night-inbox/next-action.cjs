@@ -51,7 +51,7 @@ function canAsk(p,t,f){
  return !msgs(p).some(r=>r.side==='in'?r.image||r.pics?.length||/https?:|tiktok\.com|\[图片/i.test(r.body):
   /(?:mand|envi|compartilh|pass|mostr).{0,50}(?:link|print|video seu|seu video|resultado|exemplo)|(?:ja|tem|teria|possui).{0,35}(?:video|vendeu|venda|divulgou|gravou).{0,60}\?|quant[oa]s? (?:pedidos|vendas)|melhor video|mais curtidas|outro produto.{0,45}\?/i.test(fold(r.body)))
 }
-function official(p,t,now,exampleId){
+function official(p,t,now,exampleId,spotlight){
  const f=facts(p,t,now)
  if(!f)return
  const out=fold(msgs(p).filter(r=>r.side==='out').map(r=>r.body).join(' '))
@@ -68,6 +68,19 @@ function official(p,t,now,exampleId){
  const lead=feedback?'A pedido da supervisão, conferi seu top (views/curtidas):':''
  const note=best?'Destaque em curtidas: '+best.pt+'.':''
  const join=(...s)=>s.filter(Boolean).join(' ')
+ // Explicit review of one visible commerce card. Preserve "incomplete" for
+ // all ranking decisions, and do not use this to request evidence again.
+ if(spotlight!=null){
+  const {id,note:comment}=spotlight,v=items.find(x=>x.id===id)
+  if(exampleId!=null||f.complete||notice||p.workflow?.waiting||p.workflow?.reminded||!v||items.length!==1||
+     v.commerceRank!==1||!v.pt||!/^[\p{L}’ -]{1,40}$/u.test(v.pt)||out.includes(id)||
+     ![v.plays,v.likeCount].every(n=>Number.isSafeInteger(n)&&n>=0)||
+     typeof comment!=='string'||!comment.trim()||comment.length>215||/[?？]|\b(?:link|print|mande|envie|confirme|garantimos|aprovamos|cupom|comissão|ranking|top)\b/iu.test(comment)||
+     out.includes(fold(comment))||!mayRequest(p,comment)||ext.unsafeReply(comment))return
+  const reply=join('A pedido da supervisão, conferi no TikTok Shop seu vídeo sobre',v.pt+' ('+fmt(v.plays)+' visualizações e '+fmt(v.likeCount)+' curtidas):',v.url,comment)
+  if(reply.length>390)return
+  return say('反馈已核实单条电商视频',reply,{track:t.id,official:true,officialChecked:false,urls:[v.url],spotlight:{id,note:comment}})
+ }
  // Only a named, reviewed follow-up may cite a profile work. Finding it on
  // the creator's page is not evidence that they submitted that particular URL.
  if(exampleId!=null){
@@ -110,7 +123,7 @@ function official(p,t,now,exampleId){
  const step=question&&reply.endsWith(question)?(other?'索取本人作品':'询问同类经历'):feedback?'反馈官方电商数据':'提醒预计发布率'
  return say(step,reply,{track:t.id,official:true,officialChecked:f.complete,urls:feedback?items.map(v=>v.url):[],notice:!!rateText&&reply.includes('Taxa estimada'),finishFeedback:!!(feedback&&(notice&&!reply.includes('Taxa estimada')||question&&!reply.endsWith(question)))})
 }
-function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId}={}){
+function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={}){
  const pool=available(p)
  if(!pool.length)return
  const rows=msgs(p),outs=rows.filter(r=>r.side==='out').map(r=>r.body).concat(guideHistory)
@@ -140,14 +153,14 @@ function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId}={}){
  }
  if(askIdea)return next('交流拍法','Em que cena você gostaria de mostrar '+product+' no vídeo?')
  if(!c.实质双向交流&&!asked(/(?:parceria|interesse|topa).{0,55}\?/))return next('确认合作','Ainda tem interesse em fazer a parceria com '+product+'?')
- return official(p,t,now,exampleId)
+ return official(p,t,now,exampleId,spotlight)
 }
 
 function safe(text,p,action,valid,now=Date.now()){
  if(!action?.official||text!==action.reply||text.length>390||!/^[a-z0-9_.]{1,64}$/i.test(p.n))return false
  const t=target(p)
  if(t?.id!==action.track||!t)return false
- const canonical=official(p,t,now,action.exampleId)
+ const canonical=official(p,t,now,action.exampleId,action.spotlight)
  if(!canonical||canonical.reply!==text)return false
  let plain=text
  for(const url of canonical.urls)plain=plain.replace(url,'obra')

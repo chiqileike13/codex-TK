@@ -5,9 +5,23 @@
 @media(max-width:850px){.cap{display:none}summary{grid-template-columns:1fr auto 12px;gap:7px 10px;padding:14px}.fact{grid-column:1/3}.next{grid-column:1/3}summary i{grid-column:3;grid-row:1/4}#filters{grid-template-columns:repeat(3,1fr)}#filters button{padding:8px;font-size:13px}.inner{padding:4px 14px 16px}h1{font-size:23px}.top{margin:18px 0 12px}.strip{margin-top:12px}input{width:100%}.bar{height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style>
+#audit[hidden]{display:none}
+#audit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0 12px}
+#audit button{padding:6px 11px;font-size:13px;border-radius:8px;background:#eaf2f5;color:#314b5e}
+#audit button[aria-pressed=true]{background:#125953;color:white}
+#audit button:hover{box-shadow:0 0 0 1px #258c7f}
+#audit button b{margin-left:6px;font-variant-numeric:tabular-nums}
+#audit button:focus-visible{outline:2px solid #08796f;outline-offset:2px}
+.auditMark{font-size:12px;line-height:1.5;font-weight:500;display:block;color:#216c61;margin-top:2px}
+.auditMark.expired{color:#975619}
+.fact,.next{overflow-wrap:anywhere}
+@media(max-width:560px){#audit{gap:5px}#audit button{padding:6px 8px}}
+</style>
 <header><div class="bar"><b><span class="brand">●</span> ANBIUX</b><span>巴西站</span><a id="back" href="/offline">返回工作台 ↗</a></div></header>
 <main><div class="top"><div><h1>回复后复核</h1><div id="sub" class="soft"></div></div><button id="stamp" class="src soft"></button></div>
 <nav id="filters" aria-label="按进度筛选"></nav>
+<nav id="audit" aria-label="按本次处理结果筛选" hidden></nav>
 <div class="strip"><input id="q" type="search" placeholder="搜索账号、商品或缺项" aria-label="搜索账号、商品或缺项"><small id="count" aria-live="polite"></small></div>
 <div class="table"><div class="cap"><span>达人</span><span>进度</span><span>已核实情况</span><span>下一步</span></div><div id="list"></div></div></main>
 <div id="pop" role="tooltip" hidden></div>
@@ -21,10 +35,26 @@ const btn=(text,s,cls='')=>'<button type="button" class="src '+cls+'" data-tip="
 const labels=['申请','交流','型号','Brief','拍法','无冲突'],types=['全部','建议通过','待补证据','待补流程','履约复盘','未匹配申请','当款结束','规则冲突'].filter(t=>t==='全部'||t==='建议通过'||d.summary.counts[t])
 const motion=el=>{if(el.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{opacity:.4,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:190,easing:'ease-out'})}
 if(local)$('back').hidden=true
-$('sub').textContent=d.rows.length+' 位达人 · '+d.summary.sent+' 条回执 · '+d.summary.applications+' 份待审申请 · 只读'
+$('sub').textContent=d.rows.length+' 位达人 · 原批次 '+d.summary.sent+' 条回执 · '+d.summary.applications+' 份待审申请 · 只读'
 $('stamp').textContent='复核于 '+date(d.at)
 $('stamp').dataset.tip='北京时间。回执窗口 '+date(d.begin)+' 至 '+date(d.end)+'。待审核清单 '+date(d.pendingAt)+'，履约清单 '+date(d.activeAt)+'。'
 let filter='全部',pin=null,target=null,timer
+const categories={follow:'本次复核',sent:'已发送',hold:'不重问',empty:'未查到申请',expired:'已过期'}
+let mode=''
+const matchesAudit=(p,m)=>!!p.audit&&(m==='follow'||p.audit.status===categories[m])
+const source=p=>!p.audit?'':(p.audit.status==='已发送'?'平台发送回执、会话回读及本地台账一致':p.audit.status==='不重问'?'上次会话已问过或等待新进展':p.audit.status==='已过期'?'免费样品全部页明确显示已过期，原申请编号与商品核对一致':'免费样品全部页按账号搜索返回空列表。仅说明核查时未查到记录')+' · '+date(p.audit.at)
+if(d.rows.some(p=>p.audit)){
+ $('audit').hidden=false
+ for(const [m,title] of Object.entries(categories)){
+  const size=d.rows.filter(p=>matchesAudit(p,m)).length
+  if(!size)continue
+  const el=document.createElement('button')
+  el.dataset.mode=m;el.innerHTML=title+'<b>'+size+'</b>'
+  el.onclick=()=>{filter='全部';mode=mode===m?'':m;$('q').value='';draw()}
+  $('audit').append(el)
+ }
+ if(Object.hasOwn(categories,location.hash.slice(1)))mode=location.hash.slice(1)
+}
 const count=t=>t==='全部'?d.rows.length:d.summary.counts[t]||0
 $('filters').innerHTML=types.map(t=>'<button data-filter="'+t+'" aria-pressed="false">'+t+'<b>'+count(t)+'</b></button>').join('')
 function detail(p){
@@ -40,20 +70,28 @@ function detail(p){
   btn(t.routes.length?t.routes.join(' / '):'能力待核',t.official||'按账号、同类本人作品、同类成交或官方五项核对。缺失指标不按零处理。','chip')+'</div></div>'
  }
  for(const [sku,stage] of p.active)s+='<div class="product">'+btn((sku||'商品待核')+' · '+stage,'平台履约清单 · '+date(d.activeAt))+'</div>'
- if(!p.active.length&&!p.sku.length)s+='<div class="product">'+btn('待审及履约清单未匹配',sample+' · 未匹配不能推断未申请、拒绝或已过期')+'</div>'
+ if(p.audit)s+='<div class="product">'+btn(p.audit.status+' · '+date(p.audit.at),source(p))+'</div>'
+ else if(!p.active.length&&!p.sku.length)s+='<div class="product">'+btn('待审及履约清单未匹配',sample+' · 未匹配不能推断未申请、拒绝或已过期')+'</div>'
  return s
 }
 function draw(){
  hide();const q=$('q').value.trim().toLowerCase().replace(/^@/,'')
- const rows=d.rows.filter(p=>(filter==='全部'||p.group===filter)&&[p.n,p.group,p.product,p.memo,p.next,...p.sku.flatMap(t=>[t.sku,...t.missing])].join(' ').toLowerCase().includes(q)).sort((a,b)=>types.indexOf(a.group)-types.indexOf(b.group))
- for(const el of $('filters').children)el.setAttribute('aria-pressed',String(el.dataset.filter===filter))
+ const rows=d.rows.filter(p=>(!mode||matchesAudit(p,mode))&&(filter==='全部'||p.group===filter)&&[p.n,p.group,p.audit?.status,p.product,p.memo,p.next,...p.sku.flatMap(t=>[t.sku,...t.missing])].join(' ').toLowerCase().includes(q)).sort((a,b)=>types.indexOf(a.group)-types.indexOf(b.group))
+ for(const el of $('filters').children)el.setAttribute('aria-pressed',String(!mode&&el.dataset.filter===filter))
+ for(const el of $('audit').children)el.setAttribute('aria-pressed',String(el.dataset.mode===mode))
  $('count').textContent=rows.length+' 人 · 按账号去重，展开逐款核对'
  $('list').innerHTML=rows.map(p=>'<details><summary><b>@'+h(p.n)+'</b><span class="tag '+(p.group==='建议通过'?'pass':/待补|冲突/.test(p.group)?'warn':'')+'">'+h(p.group)+'</span><span class="fact">'+h(p.memo||p.sku.map(t=>t.sku).join('、')||p.product||'资料待核')+'</span><span class="next">'+h(p.next)+'</span><i>›</i></summary><div class="inner">'+detail(p)+'</div></details>').join('')||'<div id="empty">此筛选下暂无达人</div>'
  for(const [i,el] of [...$('list').querySelectorAll('summary')].entries()){
   const p=rows[i],msg=p.sourceAt?.length?' · 第 '+p.sourceAt.join('、')+' 条':''
   el.querySelector('.fact').dataset.tip=['会话 '+date(p.threadAt)+msg,p.detailAt&&'联盟详情 '+date(p.detailAt),p.active.length?'履约清单 '+date(d.activeAt):'待审清单 '+date(d.pendingAt)].filter(Boolean).join('。')
   el.querySelector('.tag').dataset.tip=p.sku.length?p.sku.map(s=>s.sku+' · '+(s.ready?s.routes.join('、'):'缺 '+s.missing.join('、'))).join('。'):p.active.length?'平台履约记录':'未匹配当前申请不代表未申请或已被拒绝'
-  el.querySelector('.next').dataset.tip='根据当款进度和已回读的对话整理 · 未对外发送'
+  if(p.audit){
+   const status=p.audit.status,mark=document.createElement('span')
+   mark.textContent=status;mark.className='auditMark'+(status==='已过期'?' expired':'')
+   mark.dataset.tip=source(p);el.querySelector('b').append(mark)
+   if(!p.sku.length&&!p.active.length)el.querySelector('.tag').dataset.tip=source(p)
+  }
+  el.querySelector('.next').dataset.tip=p.audit?source(p):'根据当款进度和已回读的对话整理'
  }
  motion($('list'))
 }
@@ -68,7 +106,7 @@ document.addEventListener('pointerover',e=>{const b=e.target.closest('[data-tip]
 document.addEventListener('pointerout',e=>{if(!pin&&e.target.closest('[data-tip]'))hide()})
 document.addEventListener('focusin',e=>{if(e.target.dataset.tip&&!pin&&e.target.matches(':focus-visible'))show(e.target)})
 document.addEventListener('focusout',hide)
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){filter=f.dataset.filter;draw()}})
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was=pin;hide();if(b&&was!==b){pin=b;show(b)}const f=e.target.closest('[data-filter]');if(f){mode='';filter=f.dataset.filter;draw()}})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 document.addEventListener('toggle',e=>{if(e.target.matches('details[open]'))motion(e.target.lastElementChild)},true)
 addEventListener('resize',hide);addEventListener('scroll',hide,{passive:true})

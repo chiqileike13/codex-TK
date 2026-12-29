@@ -63,7 +63,7 @@ function project(p,note={}){
   stale:!!note.key&&!ok,threadAt:p.thread.at,last:p.thread.rows.findLastIndex(x=>x.side==='in')+1,
   latest:p.thread.rows.findLast(x=>['in','out'].includes(x.side))?.side==='in',
   fans:p.fans??null,avg:p.avg??null,rate:Number.isFinite(rate)?rate:null,detailAt:p.creatorDetail?.at,
-  works,sourceAt:ok?note.turns:undefined}
+  works,sourceAt:ok?note.turns:undefined,audit:ok?note.audit:undefined}
 }
 function load(file){
  const c=require('./inbox.cjs'),P=require('./panel-data.cjs')

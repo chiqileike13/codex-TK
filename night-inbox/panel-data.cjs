@@ -51,10 +51,18 @@ function samples(d){
  }}
  return rows
 }
-function build(){
+// A receipt review needs the same SKU gates as the board, not its global reporting feed.
+function build({names:requested}={}){
+ if(requested!==undefined&&(!Array.isArray(requested)||requested.some(n=>typeof n!=='string'||!safe(n)||/^\.+$/.test(n))))throw Error('无效账号范围')
+ const scope=requested===undefined?null:new Set(requested)
+ if(scope&&!scope.size)return {people:[],report:{receiptPending:[]}}
+ const included=n=>!scope||scope.has(n)
+ const groups=data('account-groups',[]),siblings=new Map()
+ const related=new Set(scope?groups.filter(g=>[g.primary,...g.accounts].some(included)).flatMap(g=>[g.primary,...g.accounts]):[])
  const metrics=data('metrics'),watch=data('watch'),raw=data('samples'),notes=get(path.join(engine,'followup.json')),ap=get(path.join(engine,'approval-review.json'),{rows:[]}),ops=data('ops'),touch=data('touch'),map=new Map()
  function person(n){if(!safe(n))throw Error('无效账号');if(!map.has(n))map.set(n,{n,orders:[],samples:[],logs:[],profile:notes[n]||{},op:ops[n]||{},approval:ap.rows.find(x=>x.handle===n)});return map.get(n)}
- for(const n of Object.keys(data("works")))if(safe(n))person(n)
+ const works=data('works')
+ for(const n of Object.keys(works))if(safe(n))person(n)
  for(const [n,o] of Object.entries(ops))if(o.priority&&safe(n))person(n).priority=true
  const recentPending=data('pending-verified',null)
  const pendingOnly=recentPending&&Date.parse(recentPending.at)>Date.parse(raw.at)
@@ -74,6 +82,7 @@ function build(){
  }
  const base=orders(),extra=data('sales',{rows:[]})
  for(let o of [...base,...extra.rows]){
+ if(!included(o.n)&&!related.has(o.n))continue
  let p=person(o.n)
  const prev=p.orders.find(x=>x.id===o.id&&x.pid===o.pid);if(prev&&o.source){prev.status=o.status;prev.refund=o.refund;prev.valid=!o.refund&&['待确认','已结算'].includes(o.status);continue}
  o.valid=!o.refund&&['待确认','已结算'].includes(o.status)
@@ -82,7 +91,7 @@ function build(){
  p.orders.push(o)
  }
  for(let n of Object.keys(notes))if(['retain','close'].includes(notes[n].partnership)||notes[n].stage==='video'||notes[n].decisionCode)person(n)
- const reviewRows=Object.values(get(path.join(engine,'review.json')).batches||{}).flatMap(b=>b.rows||[]).filter(x=>safe(x.handle))
+ const reviewRows=Object.values(get(path.join(engine,'review.json')).batches||{}).flatMap(b=>b.rows||[]).filter(x=>safe(x.handle)&&included(x.handle))
  const conflicts=reviewRows.filter(require('./review.cjs').conflict)
  const blockedNames=new Set(conflicts.map(r=>r.handle))
  const draftOnlyNames=new Set(reviewRows.filter(require('./review.cjs').draftOnly).map(r=>r.handle))
@@ -90,18 +99,21 @@ function build(){
  const holds=new Map(conflicts.filter(x=>x.status==='hold'&&x.reason).map(x=>[x.handle,x.reason]))
  for(const x of drafts)person(x.handle).draftReview={topic:x.topic,pt:x.pt,zh:x.zh,at:x.at,idea:x.idea,direction:x.direction}
  const add=(n,t,body,at='')=>{if(map.has(n)&&body)map.get(n).logs.push({t,body,at})}
+ if(!scope){
  for(let r of data('BR-20261217',[]))if(r.本轮发送?.startsWith('已发'))add(r.达人,'已联系',r.巴葡草稿或已发原文)
  for(let r of data('phase3-followup',[]))if(r.消息?.includes('已发'))add(r.达人,'样品跟进',r.本轮原文)
- for(let b of get(path.join(engine,'review.json'),{batches:[]}).batches)for(let r of b.rows)if(r.status==='sent')add(r.handle,'已回读',r.pt,r.at)
+ for(const r of reviewRows)if(r.status==='sent')add(r.handle,'已回读',r.pt,r.at)
  for(let f of fs.readdirSync(engine).filter(x=>/^(reply\d+|sent\d+|fan-replies\d+|hold\d+-receipts|manual-\d+)\.json$/.test(x))){
  let r=read(path.join(engine,f));if(f.startsWith('manual-')){for(let e of r.events||[])if(e.status==='sent')add(e.name,'已回读',e.reply,r.end)}
  else for(let [n,e] of Object.entries(r))if(e.status==='verified')add(n,'已回读',e.pt,e.at)
  }
- for(let x of Object.values(get(path.join(engine,'seen.json'))))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
+ }
+ const seen=get(path.join(engine,'seen.json'))
+ if(!scope)for(const x of Object.values(seen))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
  const runs=get(path.join(engine,'last-run.json')), {scan,sent,usage,start,review:pending}=runs
- const prior=pendingOnly&&recentPending.previousAt?{at:recentPending.previousAt,stages:{待审核:[]}}:data('previousSamples',null),old=new Set(pendingOnly&&recentPending.previousAt?recentPending.previousNames:prior?samples(prior).filter(x=>x.stage==='待审核').map(x=>x.n):[])
+ const prior=scope?null:pendingOnly&&recentPending.previousAt?{at:recentPending.previousAt,stages:{待审核:[]}}:data('previousSamples',null),old=new Set(pendingOnly&&recentPending.previousAt?recentPending.previousNames:prior?samples(prior).filter(x=>x.stage==='待审核').map(x=>x.n):[])
  const night=data('night'),newer=night.file&&Date.parse(night.at)>Date.parse(start||0)&&path.dirname(path.dirname(night.file))===path.dirname(engine)&&/^[0-9]{4}\.json$/.test(path.basename(night.file))
- const audit=newer?get(night.file):runs.file&&path.dirname(runs.file)===path.resolve(engine)&&/^manual-\d+\.json$/.test(path.basename(runs.file))?get(runs.file):{}
+ const audit=scope?{}:newer?get(night.file):runs.file&&path.dirname(runs.file)===path.resolve(engine)&&/^manual-\d+\.json$/.test(path.basename(runs.file))?get(runs.file):{}
  const {latest,roster}=require('./reconcile.cjs'),completeInbox=data('inbox'),partialInbox=data('inbox-partial',null),inbox=partialInbox?.partial&&Date.parse(partialInbox.at)>Date.parse(completeInbox.at||'1970-01-01')?{...partialInbox,samples:completeInbox.samples}:completeInbox,platform=roster(inbox),history=data('local-history'),preferences=data('priorities')
  for(const n of [...platform.rows,...Object.keys(history.snapshots||{})])if(safe(n))person(n)
  const index=new Map((audit.events||[]).filter(x=>x.name).map(x=>[x.name,x])),events=[...index.values()],names=a=>[...new Set(a.filter(safe))]
@@ -111,6 +123,14 @@ function build(){
  if(fs.existsSync(path.join(engine,'threads')))for(const f of fs.readdirSync(path.join(engine,'threads'),{withFileTypes:true}).filter(x=>x.isFile()&&/^[a-zA-Z0-9._]{1,64}\.json$/.test(x.name)))person(f.name.slice(0,-5))
  const creatorDetails=data('detail-stats')
  for(const k of Object.keys(creatorDetails))if(safe(k))person(k)
+ if(scope){
+  // Keep only siblings' sample metadata for same-product deduplication. Never load their chats.
+  for(const [n,p] of map)if(!scope.has(n)){
+   if(related.has(n))siblings.set(n,{n,samples:p.samples})
+   map.delete(n)
+  }
+  for(const x of Object.values(seen))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
+ }
  const profileLinks=new Map(data('links',[]).map(x=>[x.n,x.url]))
  for(let p of map.values()){
  p.creatorDetail=creatorDetails[p.n];p.detail=p.creatorDetail?.detail||profileLinks.get(p.n)
@@ -159,7 +179,7 @@ function build(){
  
  const n=p.n,h=touch[n]||{},log=p.logs;p.watch=watch.result?.[n];
  if(p.profile.lastOutbound)add(n,'跟进记录',p.profile.lastOutbound)
- if(p.profile.partnership==='close'&&p.profile.lastOutbound===undefined){const sent=get(path.join(engine,'fan-replies1209.json'))[n];if(sent?.status==='verified')add(n,'已回读',sent.pt,sent.at)}
+ if(!scope&&p.profile.partnership==='close'&&p.profile.lastOutbound===undefined){const sent=get(path.join(engine,'fan-replies1209.json'))[n];if(sent?.status==='verified')add(n,'已回读',sent.pt,sent.at)}
  const record=path.join(path.dirname(path.dirname(engine)),'chat-'+n+'.txt');if(fs.existsSync(record)){const t=fs.readFileSync(record,'utf8').trim().split('ROSIMEIRE LACERDA DOS SANTOS').slice(1).map(x=>x.trim().split('\n')[0]).filter(x=>/[áéíóã]|Oi[,!]|tudo bem/i.test(x));if(t.length)add(n,'本地会话',t.at(-1))}
  if(h.prior)add(n,'上次联系',h.prior);if(h.text)add(n,h.status==='sent'?'已回读':'历史触达',h.text,h.at)
  p.touch=h;p.logs=log.filter((x,i)=>log.findIndex(y=>y.body===x.body)===i)
@@ -172,12 +192,16 @@ function build(){
  const next=({'待发货':'已通过，等发货','已发货':'等签收，核对颜色和型号','处理中':p.profile.url?'查看作品和挂车情况':'确认拍摄进度，收作品链接','已完成':'核看作品表现，评估复投'})[phase]
  p.next=p.op.next||(p.watch?.reply?p.watch.reply.reason||'核对新回复':p.watch?.systemOnly?'平台提示等回复，勿再催促':p.watch?.match&&p.stages.includes('待审核')?'暂缓 · 等达人确认机型或拍摄计划':'')||(p.tier==='归档'?'结束本次合作，等适配新品':'')||(['pending','uncertain','error','missing','inspect'].includes(h.status)?h.next:'')||next||p.approval?.next||h.next||p.profile.decisionNext||p.profile.note||(p.contact!=='已联系'?'核实会话':p.stages.includes('处理中')?'跟进作品':p.valid?'讨论下一次合作':'等回复')
  }
- const pictureOCR=Object.values(data('picture-ocr')),images=data('picture-notes'),works=data('works'),imageReadings=data('image-readings'),dataPicks=data('creative-review'),tags=data('tags'),assessments=data('assessment'),cat=data('catalog',[]),waiting=new Set((runs.review||[]).filter(x=>['manual','held'].includes(x[1])).map(x=>x[0]))
+ const pictureOCR=Object.values(data('picture-ocr')),images=data('picture-notes'),imageReadings=data('image-readings'),dataPicks=data('creative-review'),tags=data('tags'),assessments=data('assessment'),cat=data('catalog',[]),waiting=new Set((runs.review||[]).filter(x=>['manual','held'].includes(x[1])).map(x=>x[0]))
  const norm=t=>String(t||'').normalize('NFC').replace(/\s+/g,' ').trim().toLowerCase()
- for(const p of map.values()){
- for(const r of [...p.samples,...p.orders]){
+ function identify(r){
  const exact=cat.filter(y=>y.pid&&(r.pid?r.pid===y.pid:r.title===y.title));const set=exact.length||r.pid?exact:cat.filter(y=>y.pid&&norm(r.title)===norm(y.title))
  if(set.length===1){r.pid=set[0].pid;r.sku=r.sku||set[0].sku}
+ }
+ for(const p of siblings.values()){p.tags=tags[p.n]||[];p.samples.forEach(identify)}
+ for(const p of map.values()){
+ for(const r of [...p.samples,...p.orders]){
+ identify(r)
  if(r.pid&&fs.existsSync(path.join(engine,'media',r.pid+'.jpg')))r.img='/media/'+r.pid
  if(r.content&&fs.existsSync(path.join(engine,'media',r.content+'.jpg')))r.cover='/media/'+r.content
  }
@@ -255,7 +279,7 @@ function build(){
  for(const n of missing)why[n]='缺处理事件，需复核'
  for(const p of map.values())if(followup.includes(p.n))p.communication='待回复';else if(issues.includes(p.n))p.communication='回执待核'
  const unresolved=platform.count!=null?platform.rows:names([...manual,...issues,...missing,...followup])
- const receiptPending=names((history.receipts||[]).filter(x=>['pending','identity'].includes(x.result)).map(x=>x.name))
+ const receiptPending=names((history.receipts||[]).filter(x=>included(x.name)&&['pending','identity'].includes(x.result)).map(x=>x.name))
  for(const n of receiptPending)if(map.has(n))map.get(n).communication='回执待核'
  for(const n of unresolved){const p=map.get(n);if(p)p.communication='待回复';why[n]=p?.inboxPreview?.zh||'平台未回复'}
 
@@ -295,7 +319,7 @@ function build(){
  const reviewed=new Map((inboxReview?.items||[]).map(i=>[i.n,i]))
  if(inboxReview?.extra)reviewed.set(inboxReview.extra.n,inboxReview.extra)
  const lastDecision=new Map()
- for(const row of Object.values(get(path.join(engine,'seen.json')))){
+ for(const row of Object.values(seen)){
  if(row?.handle&&row.status&&row.at&&(!lastDecision.has(row.handle)||Date.parse(row.at)>Date.parse(lastDecision.get(row.handle).at)))lastDecision.set(row.handle,row)
  }
  for(const p of map.values()){
@@ -340,7 +364,7 @@ function build(){
  if(t.pics.length&&t.body?.startsWith('[图片'))t.body=''
  }
  }
- require('./creator-policy.cjs').groupAccounts(map,data('account-groups',[]))
+ require('./creator-policy.cjs').groupAccounts(siblings.size?new Map([...map,...siblings]):map,groups)
  for(const [name,entry] of Object.entries(shipments))if(map.has(name))require('./shipment-follow.cjs').apply(map.get(name),entry)
  const priorDetails=new Set((pendingOnly?recentPending:raw).reused||[])
  const salesShots=data('sales-shots',{})
@@ -363,7 +387,7 @@ function build(){
   p.draftOnly=draftOnlyNames.has(p.n)
  if(detail)for(const v of detail.videos||[])if(coverTypes[v.id]?.n===p.n)v.checkedType=coverTypes[v.id]
  }
- require('./product-track.cjs').attach(map.values(),data('product-track'),get(path.join(engine,'seen.json')),Date.now(),blockedNames)
+ require('./product-track.cjs').attach(map.values(),data('product-track'),seen,Date.now(),blockedNames)
  for(const p of map.values()){
  if(Object.hasOwn(salesShots,p.n))p.salesShots=Object.values(salesShots[p.n])
  const sent=p.tracks.filter(t=>t.stage==='已发货'&&/^(BXG|TG)-/.test(t.sku))
@@ -379,6 +403,7 @@ function build(){
  require('./workflow-view.cjs').classify(p,receiptPending)
  if(p.creatorDetail?.similar)delete p.creatorDetail.similar
  }
+ if(scope)return {pendingAt:pendingOnly?recentPending.at:raw.at,at:raw.at,contentAt:content.at,people:[...scope].map(n=>map.get(n)).filter(Boolean),report:{receiptPending,unanswered:unanswered.filter(included)}}
  return {pendingAt:pendingOnly?recentPending.at:raw.at,sampleLive:data('live-counts',null),contentAt:content.at,report:{inboxReview,reviews:[...reviews].sort((a,b)=>Number(!!map.get(b)?.fastFollow)-Number(!!map.get(a)?.fastFollow)),batchReceipt:data('batch-receipt',null),platform,receiptPending,latestUsage,replied,noReply,unanswered,tokenCount,note:audit.note,scan:audit.count??scan,sent:sentNames.length,usage:newer?audit.brief?.usage:usage,start:audit.start||start,pending,why,issues,followup,done,missing,sources:audit.sources,stats:audit.stats,checked,sentNames,manual,skip,previous:prior?.at,newNames:prior?[...map.values()].filter(p=>p.stages.includes('待审核')&&!old.has(p.n)).map(p=>p.n):null},watchAt:watch.inboxAt||watch.at,at:raw.at,counts:raw.counts,warning:raw.warning,csv:base.length,finance:extra.at,people:[...map.values()],inbox,sync:data('status')}
 }
 module.exports={build,data,orders,samples,csv,safe}

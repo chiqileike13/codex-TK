@@ -41,9 +41,10 @@ function prepare(p,state,d,now=Date.now()){
   }else if(d.kind==='discrepancy'){
    if(!t||t!==target||open.length!==1||t.checks.型号适配||!/^BXG-/.test(t.sku))return
    const requested=t.sku.split('-')[1].replace('.',',')
-   if(!/^[35],[268]$/.test(d.stated)||requested===d.stated||!d.reply.includes(d.stated+' m')||!d.reply.includes(requested+' m')||
-    !rows.some(r=>r.side==='in'&&clean(r.body).replace('.',',')===d.stated)||
-    out.some(s=>s.includes(d.stated+' m')&&s.includes(requested+' m')&&/pedido|solicitaç/i.test(s)))return
+   const choice=rows.findIndex(r=>r.side==='in'&&clean(r.body).replace('.',',')===d.stated)
+   if(!['3,2','3,8','5,6'].includes(d.stated)||requested===d.stated||!d.reply.includes(d.stated+' m')||!d.reply.includes(requested+' m')||choice<0||
+    rows.slice(choice+1).some(r=>r.side==='out'&&r.body.includes(d.stated+' m')&&r.body.includes(requested+' m')&&/pedido|solicitaç/i.test(r.body)||
+     r.side==='in'&&clean(r.body).replace('.',',').includes(requested)))return
    step='核对申请差异'
   }else return
   const text=G.attach(d.reply,guide,valid)

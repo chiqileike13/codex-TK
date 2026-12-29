@@ -9,6 +9,40 @@ const person=(...rows)=>({n,workflow:{},samples:[],tracks:[],thread:{n,full:true
 const title='Escada Dobrável 3,9 m Aço carbono'
 const expired={...q,hit:true,stage:'已过期',title,candidates:1,empty:false}
 const card=inb('免费样品申请\n已取消\n免费样品\n'+title)
+test('only changed willing inbound actors are looked up in the current slot, honour receipts and stop time',()=>{
+ const one=person(inb('Topo sim')),m=mod(),checked=[]
+ const lookup=(keys,stop,row)=>{a.equal(stop(),false);checked.push(...keys);row(q)}
+ const args={now,lookup,stop:()=>false}
+ const run=(p,state={})=>m.stage([p],state,args)
+ a.equal(run(one).get(n)?.action.sampleStep,'first')
+ a.equal(run(person(inb('Oi'))).size,0)
+ a.equal(run(person(inb('Já solicitei a amostra'))).size,0)
+ a.equal(run(person(inb('Topo sim'),out('Tudo bem!'))).size,0)
+ a.equal(run(one,{x:{handle:n,status:'uncertain'}}).size,0)
+ a.equal(run(one,{x:{handle:n,status:'sent',reply:'No convite, toque em “Amostra grátis”.'}}).size,0)
+ a.equal(m.stage([one],{}, {...args,stop:()=>true}).size,0)
+ a.deepEqual(checked,[n])
+ for(const wrong of [{...q,n:'another'},{...q,stage:'待审核',hit:true,empty:false,candidates:1}]){
+  const plan=m.stage([one],{}, {...args,lookup:(keys,stop,row)=>row(wrong)})
+  a.equal(plan.get(n)?.action,undefined)
+ }
+ const result=m.stage([one],{}, {...args,lookup(){throw Error('busy')}})
+ a.equal(result.get(n).reason,'lookup-unverified')
+ a.ok(!result.get(n).action)
+})
+test('detect alternate instruction wording, no claim that merely explaining manual review counts as guiding',()=>{
+ const m=mod()
+ for(const text of ['Você pode fazer o pedido por lá se a opção de amostra aparecer no convite.','Abra o convite e toque em “Amostra grátis”.','Peça a amostra pelo convite.','Você pode fazer um novo pedido de amostra grátis.'])a.ok(m.guided(text),text)
+ a.ok(!m.guided('Cada pedido de amostra passa por análise manual da supervisão.'))
+ a.ok(!m.guided('Obrigada por solicitar a amostra grátis!'))
+})
+test('same episode cannot trigger another solicitation even if first message is out of context',()=>{
+ const first=mod().action(person(inb('Topo sim')),q,now)
+ a.ok(mod().guided(first.reply))
+ a.ok(!mod().action(person(out(first.reply),inb('Topo sim')),q,now))
+ a.ok(!mod().intent(person(inb('Topo sim, mas estou sem acesso à conta'))))
+ a.ok(!mod().intent(person(inb('Topo sim. Pode mandar no WhatsApp?'))))
+})
 test('a willing creator can apply without qualifying for recommendation, no prior question is repeated',()=>{
  const p=person(inb('Topo sim'))
  const x=mod().action(p,q,now)

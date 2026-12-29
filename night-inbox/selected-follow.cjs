@@ -1,0 +1,65 @@
+'use strict'
+// Explicit, per-turn follow-ups only. This module cannot open the inbox or send.
+const R=require('./reliability.cjs'),N=require('./next-action.cjs'),G=require('./creator-guide.cjs')
+const {valid}=require('./inbox.cjs'),guard=require('./creator-policy-24.cjs')
+const tools=require('./patrol-tools.cjs'),evidence=require('./progress-evidence.cjs')
+const clean=s=>String(s||'').replace(/\s+/g,' ').trim()
+const matches=(s,prior)=>s===prior||s.endsWith('\n'+prior)
+function prepare(p,state,d,now=Date.now()){
+ if(!p||!d?.reason||p.thread?.n!==p.n||!p.thread?.full||!p.workflow||p.workflow.reminded||p.workflow.eligible||p.inboxPreview)return
+ const rows=p.thread.rows.filter(x=>['in','out'].includes(x.side)),last=rows.at(-1)
+ if(last?.side!=='out'||!last.body||rows.at(-2)?.side!=='in')return
+ const ledger=Object.entries(state).filter(([,v])=>v?.handle===p.n)
+ if(ledger.some(([,v])=>['pending','uncertain'].includes(v.status)))return
+ const sent=ledger.filter(([,v])=>v.status==='sent'&&v.reply).sort((a,b)=>Date.parse(b[1].at)-Date.parse(a[1].at))
+ const [receipt,prior]=sent[0]||[]
+ if(!prior||!matches(last.body,prior.reply)||!(now>=Date.parse(prior.at))||rows.filter(r=>r.side==='out'&&matches(r.body||'',prior.reply)).length!==1)return
+ const open=N.available(p).filter(t=>t.id&&t.expiresAt>now)
+ const t=open.find(t=>t.sku===d.sku),target=N.target(p,open)
+ const out=rows.filter(r=>r.side==='out').map(x=>x.body||'').concat(sent.map(([,s])=>s.reply))
+ if(!open.length||p.workflow.waiting&&(d.kind!=='brief'||/\?|me avisa|me mande/i.test(d.reply)))return
+ let action
+ if(d.kind==='official'){
+  action=N.plan(p,{now})
+  if(!t||action?.track!==t.id||!action.official||!N.safe(action.reply,p,action,valid,now))return
+ }else{
+  if(!valid(d.reply)||guard.unsafeReply(d.reply)||!N.mayRequest(p,d.reply)||require('./reply-lite.cjs').reinvite(d.reply))return
+  let guide,step
+  if(d.kind==='brief'){
+   if(!t||t!==target||t.checks['当款 Brief']||!G.key(t.sku))return
+   const slug=G.key(t.sku),url=G.urls.find(u=>u.endsWith('/'+slug+'/'))
+   if(!url||out.some(s=>s.includes('/'+slug+'/')||s.includes('/'+slug+'-b/')))return
+   // Only a corrective reference is allowed while an earlier question is open.
+   if(!t.checks.型号适配||p.workflow.waiting){
+    const size=t.sku.split('-')[1]?.replace('.',',')
+    if(!/^(BXG|TG)-/.test(t.sku)||open.length!==1||!d.reply.includes(size+' m')||!out.some(s=>G.urls.some(u=>u.includes('/inox-')&&s.includes(u)&&u!==url)))return
+   }
+   guide={url};step='补当款Brief'
+  }else if(d.kind==='choose'){
+   if(target||open.length<2||N.plan(p,{now})?.step!=='核对商品'||!d.reply.includes('?'))return
+   step='核对商品'
+  }else if(d.kind==='discrepancy'){
+   if(!t||t!==target||open.length!==1||t.checks.型号适配||!/^BXG-/.test(t.sku))return
+   const requested=t.sku.split('-')[1].replace('.',',')
+   if(!/^[35],[268]$/.test(d.stated)||requested===d.stated||!d.reply.includes(d.stated+' m')||!d.reply.includes(requested+' m')||
+    !rows.some(r=>r.side==='in'&&clean(r.body).replace('.',',')===d.stated)||
+    out.some(s=>s.includes(d.stated+' m')&&s.includes(requested+' m')&&/pedido|solicitaç/i.test(s)))return
+   step='核对申请差异'
+  }else return
+  const text=G.attach(d.reply,guide,valid)
+  if(!text||!G.safe(text,guide,valid)||guide&&!text.includes(guide.url)||guard.unsafeReply(text))return
+  action={action:'reply',reply:d.reply,guide,step,track:t?.id}
+ }
+ if(out.some(s=>clean(s).includes(clean(action.reply)))||tools.repeatQuestion(rows,action.reply)||evidence.answered(open,action.reply))return
+ action={...action,follow:true,reason:d.reason}
+ const anchor=R.digest([p.n,receipt,prior.at,prior.reply,
+  rows.map(x=>[x.side,clean(x.body),(x.pics||[]).map(s=>s.split('?')[0])]),
+  open.map(t=>[t.id,t.pid,t.sku]).sort(),action])
+ return {name:p.n,prior,receipt,action,anchor,d}
+}
+function recheck(p,x,state,now=Date.now()){
+ const fresh=x&&prepare(p,state,x.d,now)
+ if(fresh&&fresh.anchor===x.anchor&&fresh.name===x.name&&fresh.prior.reply===x.prior.reply)return fresh.action
+}
+module.exports={prepare,recheck}
+

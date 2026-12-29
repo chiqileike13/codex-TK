@@ -1119,6 +1119,11 @@ function worksCard(p){
 }
 function topVideos(p){
  const batch=p.topVideos,arr=(batch?.videos||[]).filter(v=>[1,2,3].includes(v.commerceRank))
+ const d=p.creatorDetail
+ if(d?.n===p.n&&d?.rankingStatus==='empty'&&d.videos?.length===0&&
+    (!arr.length||!(Date.parse(batch.previousAt||batch.at)>Date.parse(d.at)))){
+  return '<details><summary>电商视频 · 本期暂无上榜作品</summary><small>'+esc(d.period||'')+' · 带货视频 '+esc(String(d.commerce?.视频数??'待核'))+' · 平台未列出单条视频</small></details>'
+ }
  if(!batch&&!p.topQueued)return ''
  const local=location.protocol!=='file:'
  const saved=arr.filter(x=>x.local).length

@@ -399,7 +399,8 @@ function build({names:requested}={}){
   if(priorDetails.has(p.n))p.sampleDetailsCached=true
   const cached=top[p.n],detail=p.creatorDetail?.n===p.n?p.creatorDetail:null
   const rank=require('./panel-top.cjs').rank,official=rank(detail?.videos||[])
-  const useCache=cached?.videos?.length&&(!official.length||Date.parse(cached.previousAt||cached.at)>=Date.parse(detail.at))
+  const superseded=detail?.rankingStatus==='empty'&&Date.parse(cached?.previousAt||cached?.at)<=Date.parse(detail.at)
+  const useCache=!superseded&&cached?.videos?.length&&(!official.length||Date.parse(cached.previousAt||cached.at)>=Date.parse(detail.at))
   const videos=rank(useCache?cached.videos:official).filter(v=>/^\d{16,22}$/.test(v.id)).map(v=>{
    const facts=official.find(y=>y.id===v.id),extra=cached?.videos?.find(y=>y.id===v.id)
    const media=path.join(engine,'media',v.id)

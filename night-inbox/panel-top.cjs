@@ -6,6 +6,8 @@ const current=x=>fs.existsSync(file(x))?read(file(x)):{}
 const key=p=>p.samples.filter(t=>t.stage==='待审核').map(t=>t.pid||t.sku||t.title).sort().join(',')
 function needed(p,db,now=Date.now()){
  if(!key(p)||p.advice?.decision!=='A')return false
+ const d=p.creatorDetail,age=now-Date.parse(d?.at)
+ if(d?.schema===2&&d.n===p.n&&d.rankingStatus==='empty'&&d.videos?.length===0&&age>=0&&age<86400000)return false
  const t=db[p.n]
  return !t||t.key!==key(p)||!(Date.parse(t.at)+(t.complete?86400000:1800000)>now)
 }

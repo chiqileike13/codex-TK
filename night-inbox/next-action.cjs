@@ -69,6 +69,9 @@ function official(p,t,now){
  const note=best?'Destaque em curtidas: '+best.pt+'.':''
  const join=(...s)=>s.filter(Boolean).join(' ')
  let reply=join(lead,...lines,note,rateText,question)
+ if(notice&&!feedback&&!question){
+  reply='A pedido da supervisão, conferi seu perfil para '+label(t)+'. Taxa estimada de publicação no TikTok Shop: '+String(rate).replace('.',',')+'%. É uma estimativa da plataforma e seguimos com a análise. 😊'
+ }
  if(reply.length>390&&feedback&&question){
   const compact=other?'Pode mandar um link de outro vídeo seu?':'Tem vídeo ou vendas de '+kind(t)+'?'
   const head='A pedido da supervisão, vi seu top (views/curtidas):'

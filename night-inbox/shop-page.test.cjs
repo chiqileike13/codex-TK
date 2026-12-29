@@ -12,6 +12,14 @@ test('sample recovery is scoped to a known store, explicit targets never switch'
  a.equal(opens,1)
 })
 const tab=(id,p,shop='1')=>({targetId:id,url:'https://seller-br.tiktok.com/'+p+'?shop_id='+shop})
+test('count drift recovers from one idle sample view, never an unrelated or busy tab',()=>{
+ const {sampleLauncher}=require('./shop-page.cjs')
+ const p=tab('x','affiliate/sample/sample-request'),other=tab('y','affiliate/sample/sample-request','2')
+ a.equal(sampleLauncher([p,other],'1',true,()=>true),p)
+ for(const pages of [[other],[p,p],[tab('h','homepage')]])a.equal(sampleLauncher(pages,'1',true,()=>true),undefined)
+ a.equal(sampleLauncher([p],'1',false,()=>true),undefined)
+ a.equal(sampleLauncher([p],'1',true,()=>false),undefined)
+})
 test('launcher only when locked, unique, idle and same shop',()=>{
  const {idleLauncher}=require('./shop-page.cjs')
  const im=tab('im','affiliate/im'),other=tab('no','affiliate/im','2')

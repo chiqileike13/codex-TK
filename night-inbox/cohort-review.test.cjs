@@ -1,4 +1,13 @@
 'use strict'
+require('node:test').test('a new message invalidates the next step and lookup, not the separately proven past receipt',()=>{
+ const assert=require('node:assert/strict'),m=require('./cohort-review.cjs'),n='fixture'
+ const at='2026-01-01T00:00:00Z',audit={at,status:'已发送'},e={at,status:'sent',handle:n,receipt:'ok',pt:'Teste'},state={ok:{reply:e.pt,handle:n,status:'sent'}}
+ const p={n,thread:{full:true,rows:[{side:'out',body:e.pt}]}}
+ assert.equal(m.history(p,audit,[e],state).historical,true)
+ for(const bad of [{at:null},{handle:'someone'},{pt:'changed'},{status:'hold'},{receipt:'other'}])assert.equal(m.history(p,audit,[{...e,...bad}],state),undefined)
+ assert.equal(m.history(p,{status:'未查到申请',at},[e],state),undefined)
+ assert.equal(m.history(p,audit,[e,e],state),undefined)
+})
 const test=require('node:test'),assert=require('node:assert/strict')
 const review=require('./cohort-review.cjs')
 const row={name:'abc',id:'m1',reply:'Obrigado',verified:true,threadSynced:true,status:'sent'}

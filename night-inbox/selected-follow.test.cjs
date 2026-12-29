@@ -40,6 +40,16 @@ test('stop on a new reply, changed order, incomplete thread, missing or uncertai
   assert.ok(!m.recheck(p,x,state,now),String(change))
  }
 })
+test('cached media and a signed URL for the same bytes share an anchor, different media blocks',()=>{
+ const {p,state,d,now}=scenario(),link='https://sample.invalid/files/screen.jpg'
+ const id=require('node:crypto').createHash('sha256').update(link).digest('hex')
+ p.thread.rows[1].pics=['/chat-media/'+id]
+ const job=mod().prepare(p,state,d,now)
+ p.thread.rows[1].pics=[link+'?size=sm']
+ assert.ok(mod().recheck(p,job,state,now))
+ p.thread.rows[1].pics=[link+'.two?size=sm']
+ assert.ok(!mod().recheck(p,job,state,now))
+})
 test('first size choice is not a later discrepancy check, which must only be asked once',()=>{
  const {p,state,now}=scenario()
  p.workflow.waiting=false

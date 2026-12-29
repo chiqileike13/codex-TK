@@ -67,7 +67,8 @@ function fetchFile(url,id,video,expected){
 }
 function run(names,mediaOnly=false){
  const P=require('./panel-data.cjs'),cfg=read(path.join(engine,'local.json')),db=current('top-three')
- const candidates=P.build().people.filter(p=>require('./incremental.cjs').allowed(p)&&(!mediaOnly||p.creatorDetail?.n===p.n&&p.creatorDetail?.videos?.some(v=>v.commerceRank))).filter(p=>names?names.has(p.n)&&(mediaOnly||!db[p.n]?.complete):needed(p,db))
+ if(names?.size===0)return
+ const candidates=P.build(names?{names:[...names]}:{}).people.filter(p=>require('./incremental.cjs').allowed(p)&&(!mediaOnly||p.creatorDetail?.n===p.n&&p.creatorDetail?.videos?.some(v=>v.commerceRank))).filter(p=>names?names.has(p.n)&&(mediaOnly||!db[p.n]?.complete):needed(p,db))
  if(!candidates.length)return
  const detail=require('./panel-detail.cjs')
  const cli=(...a)=>{

@@ -84,7 +84,8 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  if(!sampleSkus.has(x.n))sampleSkus.set(x.n,[])
  sampleSkus.get(x.n).push(sku)
  }
- const roster=catalog.build(advances?{names:[...advances.keys()]}:{}).people
+ const rosterNames=advances||selection||scope
+ const roster=catalog.build(rosterNames?{names:[...rosterNames.keys()]}:{}).people
  const byName=new Map(roster.map(p=>[p.n,p])),tracksDB=catalog.data('product-track',{})
  const sampleStamp=Math.max(Date.parse(latestApplications?.at)||0,Date.parse(raw.at)||0)
  const progressByName=new Map(roster.map(p=>[p.n,p.tracks.filter(t=>t.stage==='待审核')]))

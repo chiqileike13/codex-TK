@@ -206,6 +206,7 @@ th:nth-child(5){width:9%}th[data-sort]:hover{color:var(--sea)}
 #rows .sourceValue:hover,.sourceValue:hover,[data-source]:hover,[data-source][aria-describedby]{color:var(--sea);text-decoration-color:currentColor}
 #sourcePanel{z-index:200;position:fixed;inset:auto;width:min(350px,calc(100vw - 20px));padding:13px 15px;background:#102e45;border:1px solid #2a4960;color:#f5fbff;border-radius:12px;box-shadow:0 8px 32px #132d4240;font-size:13px;line-height:1.65;overflow-wrap:anywhere;text-align:left}
 #sourcePanel .row{flex-wrap:nowrap;gap:6px;font-size:13px}
+#sourcePanel .row strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #sourcePanel .sourceBody{white-space:pre-wrap;color:#d6e5ee;max-height:min(240px,35dvh);overflow:auto;margin-top:4px;overscroll-behavior:contain}
 #sourcePanel button{flex:none;border:0;background:#ffffff17;color:#fff;width:28px;height:28px;min-height:0;font:18px/1 system-ui;padding:0;border-radius:6px}
 #sourcePanel button:hover{background:#ffffff36}
@@ -536,7 +537,8 @@ function sourceText(el){
  const shop=()=>[ $('sources').textContent,'有效订单合计，含已结算与待确认。','销售额为订单金额之和，销量为件数之和。平均单价为销售额除以销量。'].join('\n')
  const official=()=>['联盟达人详情',r?.period,r?.at?'采集 '+time(r.at):''].filter(Boolean).join(' · ')
  const samples=()=>['样品记录'+when(d?.pendingAt||d?.at),...(p?.samples||[]).map(s=>[s.sku||s.title,s.stage,s.application?'申请 '+s.application:''].filter(Boolean).join(' · '))].join('\n')
- let label=el.dataset.label||el.textContent.trim(),body=el.dataset.note||''
+ const title=({fans:'粉丝',avg:'带货均播',units:'本店销量',sales:'本店销售额'})[k]
+ let label=el.dataset.label||(title&&!el.textContent.trim().startsWith(title)?title+' · ':'')+el.textContent.trim(),body=el.dataset.note||''
  if(k==='scope')body=shop()+'\n均播仅计带货视频，缺失值显示为 —。'
  if(k==='pending')body='样品待审明细'+when(d?.pendingAt||d?.at)+'\n按申请统计份数，按账号去重统计人数。'
  if(p){

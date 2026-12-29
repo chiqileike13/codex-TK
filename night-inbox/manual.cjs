@@ -33,6 +33,7 @@ function replyRoute(rows,draft){
 module.exports={batch,signature,meter,compact,replyRoute}
 const sr=require('./reliability.cjs')
 const next=require('./next-action.cjs')
+const invite=require('./sample-invite.cjs')
 const audit=require('./audit.cjs'),tools=require('./patrol-tools.cjs')
 module.exports.execute=execute
 // Never feed a reviewed follow-up into the normal inbox or scheduled queue.
@@ -262,6 +263,28 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  return require('./incremental.cjs').inboxCandidate({selected:!selection||selection.has(n),held:held(n),spam:/scorehub\.cn/i.test(x.preview),forced:selection?.get(n)||respondAll&&['applied','skip'].includes(cache[n]?.status)||unresolved.has(n),cached:cacheOk(x)})
  }).map(x=>x.name)
  const staged=require('./offline-stage.cjs').collect({storage:fs,readOnly,engine,open:n=>{check(Date.now()-blockStart<(night?510000:1440000),'time-budget');return open(n)},br,shop:cfg.shop,names:candidates,atomic,read,proof,profiles,samples:allSamples,details:detailSnapshots})
+ // Verify only genuinely new expressions of interest in this chunk. Selected
+ // replies and outbound follow-ups already have their own exact scope and proof.
+ const possible=[]
+ if(!selection&&!scope&&!all.gap&&cfg.draftPolicy!=='offline'){
+  for(const n of candidates){
+   if(followJobs.has(n)||unresolved.has(n)||applicants.has(n)||held(n))continue
+   try{
+    const x=staged(n),v=x.view,thread=byName.get(n)
+    if(!thread||!x.extra.full||x.extra.samples?.length||!matches(v,n)||held(n,v.msgs)||ext.feeReply(v.msgs))continue
+    const key=historyKey(cfg.store,n,v.msgs)
+    if(state[key]&&!['manual','video'].includes(state[key].status))continue
+    const p=next.update(thread,read(f('threads/'+n+'.json')),tracksDB,proof[n])
+    if(p&&p.thread.rows.at(-1)?.body===v.msgs.at(-1)?.body)possible.push(p)
+   }catch{ /* The regular per-thread path below records incomplete reads. */ }
+  }
+ }
+ const invitePlans=invite.stage(possible,state,{stop:()=>!sr.owns(lock)||Date.now()-blockStart>(night?410000:1320000)})
+ if(invitePlans.size){
+  report.metrics.applicationChecks=(report.metrics.applicationChecks||0)+invitePlans.size
+  const missing=[...invitePlans.values()].filter(v=>v.reason==='lookup-unverified').length
+  if(missing)report.metrics.applicationUnverified=(report.metrics.applicationUnverified||0)+missing
+ }
  for(const x of chunk){
  const n=x.name,r={name:n,status:'checking',beforeOpen:x,start:new Date()},key=route.key(x)
  report.events.push(r)
@@ -357,6 +380,15 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  continue
  }
  const canReview=(!state[k]||['manual','video'].includes(state[k].status))&&snapshot.extra.full
+ const request=invitePlans.get(n)
+ if(request)r.sampleCheck={status:request.lookup?.stage||request.reason||'未查到申请',at:request.lookup?.at}
+ if(canReview&&current&&request?.action&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
+  const quick=request.action
+  r.sampleStep=quick.sampleStep;r.progressStep=quick.step;r.sampleAt=request.lookup.at;r.replyZh=quick.zh
+  r.dispatch='local';r.status='queued'
+  jobs.push({r,n,k,sig,item:{mayInvite:true},current,evidence,expected:sr.plan(cfg,n,a),remember,quick,applicationLookup:request.lookup})
+  continue
+ }
  if(canReview&&last.image&&last.pics?.length===1&&tools.sticker(m,readings[sources[0]])){
   r.status='skip';r.reason='已核对收尾表情，无新增问题';remember();save();continue
  }
@@ -414,11 +446,11 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  let history=[];if(/^[a-zA-Z0-9._]{1,64}$/.test(n)&&fs.existsSync(f('threads/'+n+'.json')))history=read(f('threads/'+n+'.json')).rows||[]
  const flow=require('./creative-flow.cjs').assess([...history,...m],sampleSkus.get(n)||[])
  if(item.applied&&flow.url&&!flow.brief&&!guide&&['补 Brief','交流拍法'].includes(flow.stage)&&/solicit|pedi |em análise|amostra/i.test(last.body)&&!/estoque|cancel|errad|reembols|não consigo|problema/i.test(last.body)&&!history.some(t=>t.side==='out'&&t.body?.includes(flow.url))&&!guideHistory.get(n)?.some(x=>String(x).includes(flow.url)))guide={url:flow.url}
- if(flow.family==='梯子'||/escada/i.test(last.body)){
- const num=require('./ladder-review.cjs').number
- const qualified=progress.some(t=>/^(TG|BXG)-/.test(t.sku)&&t.routes.length)||num(item.followers)>=100000||num(item.avgViews)>=2000
- if(!qualified){item.mayInvite=false;item.note=(item.note||'')+' 梯子未证实达标，不邀请免费申请。先核实本人梯子视频。'}
- }
+ // Application guidance is independent of recommendation thresholds and is
+ // issued only by the locally verified branch. Never let a generated reply
+ // invite again, override a missing result or infer an approval.
+ item.mayInvite=false
+ item.guidance.push('免费申请和过期重申由本地核查分支处理，此条不再引导申请。只答当前问题，缺少资料不推断拒绝，不承诺结果。')
  const flags=ext.situation([...history,...m])
  if(ext.repeatedRisk([...history,...m])){
   r.status='manual';r.reason='安全提醒后仍提出危险演示，待人工核实'
@@ -513,11 +545,12 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  if(r.progressStep&&!job.quick?.step&&ans.action==='reply'&&!require('./product-track.cjs').advances(r.progressStep,pt||'')){
  r.status='manual';r.reason='申请后待复核 · '+r.progressStep;state[k]={handle:n,status:r.status,at:new Date(),reason:r.reason,policy:2,evidence:group[i].evidence};remember();save();continue
  }
- if(ans.action!=='reply'||!safeBody()||(!item.mayInvite&&require('./reply-lite.cjs').reinvite(pt))){
+ if(ans.action!=='reply'||!safeBody()||(!item.mayInvite&&(require('./reply-lite.cjs').reinvite(pt)||invite.guided(pt)))){
  r.status=ans.action==='skip'?'skip':'manual';if(r.status==='manual'&&ans.action==='reply')r.reason='草稿未通过发送校验，待重新判断';state[k]={handle:n,status:r.status,at:new Date(),reason:r.reason,policy:2,evidence:group[i].evidence,...(r.redraft?{retriedEvidence:group[i].evidence}:{})};remember();save();continue
  }
  try{
  if(held(n)){r.status='held';continue}
+ if(job.applicationLookup&&!invite.validated(current,job.applicationLookup,job.quick)){r.status='changed';r.reason='样品核查过期或会话变化，重新核对';continue}
  if(advances&&(!followJobs.has(n)||!require('./selected-follow.cjs').recheck(current,followJobs.get(n),state))){r.status='changed';r.reason='当款信息已变，未发送';continue}
  if(job.quick?.track&&current?.tracks.some(t=>t.id===job.quick.track&&t.expiresAt<=Date.now())){r.status='changed';r.reason='当款申请已到期，重新核对';continue}
  if(Date.now()-blockStart>(night?510000:1440000)){report.error='time-budget';break}
@@ -529,7 +562,8 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   r.status='skip';r.reason='历史会话已问过相同问题，不重复询问';remember();save();continue
  }
  const followOnly=job.quick?.follow===true
- const same=a=>a.visible!==false&&a.msgs?.length>0&&signature(a.msgs)===sig&&!held(n,a.msgs)&&(followOnly?
+ const same=a=>a.visible!==false&&a.msgs?.length>0&&signature(a.msgs)===sig&&!held(n,a.msgs)&&
+  (!r.sampleStep||invite.proof(job.applicationLookup||followJobs.get(n)?.d?.lookup,n)===r.sampleStep)&&(followOnly?
    a.shop===cfg.shop&&a.visible&&identity(a,n)&&a.top===n&&a.profile===n&&a.can&&!a.fail&&a.button===1&&a.msgs.at(-1)?.side==='out'&&
    'follow:'+sr.digest([n,a.msgs.at(-1).body])===job.expected.part&&(!job.expected.anchor||job.expected.anchor===a.msgs.at(-1).platformId)
    :matches(a,n)&&historyKey(cfg.store,n,a.msgs)===k)

@@ -1,22 +1,286 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ANBIUX · 巴西达人</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#14323b;font:14px/1.65 system-ui}header{background:#103840;color:white;padding:17px 5%;display:flex;gap:18px;align-items:center;flex-wrap:wrap}header b{letter-spacing:3px}header small{margin-left:auto;color:#b9deda}main{max-width:1420px;margin:auto;padding:18px 4%}button,input,select{font:inherit;border:1px solid #d6e2e5;background:white;color:inherit;border-radius:8px;padding:8px 12px}button,summary,tbody tr{cursor:pointer}button:hover,tbody tr:hover{background:#e5f6f3}.on{background:#007c75!important;color:white}nav,.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}input[type=number]{width:110px}table{width:100%;border-collapse:collapse;background:white;white-space:nowrap;text-align:left}th,td{padding:13px 16px;border-bottom:1px solid #e5edef}th{background:#e6eef0;font-weight:500}td:first-child,a,summary{color:#00776e;font-weight:600}dialog{width:min(950px,96vw);border:none;border-radius:16px;color:inherit;padding:22px;max-height:92vh}dialog::backdrop{background:#132d4077}dialog>button{float:right;position:sticky;top:0}h2{margin:6px 0}small{color:#607980}.stats4,.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}.two{grid-template-columns:1fr 1fr}.stats4>div,section,details{padding:12px;border:1px solid #e0eaec;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}strong{display:block;font-size:19px}h4{margin:8px 0}#pages{justify-content:center}button:disabled{opacity:.45} @media(max-width:670px){.two{display:block}dialog{padding:12px}.stats4{grid-template-columns:1fr 1fr}td,th{padding:10px}}
-</style><header><b>ANBIUX</b>巴西站　/　达人合作<small>私有云 · 只读　样品记录 SNAP（北京时间）</small></header>
-<main><h2>达人管理</h2><nav id="tabs"></nav><nav id="filters"><input id="query" type="search" placeholder="搜索账号或商品"><input type="number" min="0" placeholder="粉丝下限"><input type="number" min="0" placeholder="粉丝上限"><input type="number" min="0" placeholder="均播下限"><input type="number" min="0" placeholder="均播上限"><button id="reset">重置</button></nav><nav><span id="total"></span><small>点击账号查看商品进度和官方数据，缺失值显示为 —</small></nav><div style="overflow:auto;border-radius:12px"><table><thead><tr><th>达人账号</th><th>样品状态</th><th>等级</th><th>粉丝</th><th>商品均播</th><th>近30天 GMV</th><th>成交件数</th></tr></thead><tbody id="rows"></tbody></table></div><nav id="pages"></nav></main>
-<dialog id="drawer"><button onclick="this.parentNode.close()">关闭 ×</button><div id="body"></div></dialog>
-<script>
-const people=/*DATA*/,el=id=>document.getElementById(id),esc=x=>String(x??'—').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';'),time=x=>new Date(x).toLocaleString('zh-CN'),link=(u,t)=>/^https:\/\/www\.tiktok\.com\/@[\w.]+\/video\/\d+$/.test(u)?'<a target="_blank" rel="noreferrer" href="'+esc(u)+'">'+t+'</a>':'',fmt=x=>typeof x==='number'?x.toLocaleString('zh-CN'):esc(x)
-/*CARD*/
-const groups=['全部','待审核','官方详情','建议通过','处理中','已发货','已完成'],fields=[...document.querySelectorAll('#filters input')]
-let tab=0,page=0
-function match(p,i){return i===0|| (i===2?!!p.creatorDetail:i===3?p.tracks.some(t=>t.recommended):p.stages.includes(groups[i]))}
-function render(){
- el('tabs').innerHTML=groups.map((g,i)=>'<button class="'+(tab===i?'on':'')+'" onclick="tab='+i+';page=0;render()">'+g+'　'+people.filter(p=>match(p,i)).length+'</button>').join('')
- const [q,a,b,c,d]=fields.map(x=>x.value.trim().toLowerCase()),range=(x,l,h)=>(!l&&!h)||(x!=null&&(!l||x>=+l)&&(!h||x<=+h))
- let v=people.filter(p=>match(p,tab)&&range(p.fans,a,b)&&range(p.avg,c,d)&&(p.n+' '+JSON.stringify(p.samples)).toLowerCase().includes(q))
- el('total').textContent='共 '+v.length+' 位'
- el('rows').innerHTML=v.slice(page*30,page*30+30).map(p=>'<tr tabindex="0" onclick="openPerson('+people.indexOf(p)+')" onkeydown="if(event.key===\'Enter\')this.click()">'+['@'+p.n,p.stages.join(' / ')||'—',p.creatorDetail?.profile.level,p.fans,p.avg,p.gmv30,p.units30].map(x=>'<td>'+fmt(x)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="7">没有匹配的达人</td></tr>'
- el('pages').innerHTML='<button '+(!page?'disabled':'')+' onclick="page--;render()">上一页</button>'+(page+1)+' / '+Math.max(1,Math.ceil(v.length/30))+'<button '+((page+1)*30>=v.length?'disabled':'')+' onclick="page++;render()">下一页</button>'
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ANBIUX · 巴西达人</title>
+<style>
+:root{--ink:#152e45;--muted:#586e82;--line:#e0e8ee;--accent:#006f69;--tint:#e7f6f2;--bg:#f3f6f9;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+body:has(dialog[open]){overflow:hidden}
+h1,h2,h4,p{margin:0}h1{font-size:clamp(21px,3vw,26px)}h2{font-size:20px;overflow-wrap:anywhere}h4{font-size:13px;margin:12px 0 5px}
+a,summary{color:var(--accent)}summary,button{cursor:pointer}
+button,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);padding:7px 12px;border-radius:8px;transition:background-color .15s,border-color .15s,color .15s}
+button:hover:not(:disabled){background:var(--tint);border-color:#aad4cf}
+button:disabled{cursor:default;opacity:.45}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #2caca2;outline-offset:2px}input{min-width:0;width:100%}
+small,.muted{font-size:12px;color:var(--muted)}
+.wrap{width:min(1280px,94%);margin:auto}.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.end{margin-left:auto}
+header{background:#132c43;color:#fff;font-size:13px}
+header .wrap{min-height:48px;padding-block:9px}
+header b{letter-spacing:2px;padding-left:15px;position:relative}
+header b:before{content:"";position:absolute;left:0;top:calc(50% - 3px);height:7px;width:7px;border-radius:50%;background:#61e8d0}
+header small{color:#cae1ec}.title{margin:23px 0 14px}
+.board,dialog{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 22px #1a325008}
+.board{padding:0 18px}
+#tabs{display:flex;gap:clamp(10px,2.1vw,32px);overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line);white-space:nowrap}
+#tabs button{padding:14px 2px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--muted)}
+#tabs button:focus-visible{outline-offset:-3px}
+#tabs button[aria-pressed=true],#tabs button:hover{color:var(--accent);border-color:currentColor}
+#tabs span{font-size:12px;font-weight:600;padding:1px 6px;background:var(--bg);border-radius:5px;margin-left:6px}
+#tabs [aria-pressed=true] span{background:var(--tint)}
+#filters{display:grid;grid-template-columns:minmax(0,330px) auto auto 1fr;align-items:center;gap:10px;padding:16px 0}
+#filters button{white-space:nowrap}
+#rangeToggle[aria-expanded=true]{color:var(--accent);border-color:#98d2cd;background:var(--tint)}
+#rangeToggle:after{content:"";display:inline-block;border:solid currentColor;border-width:0 1.5px 1.5px 0;padding:3px;transform:rotate(45deg);margin:0 0 3px 10px}
+#rangeToggle[aria-expanded=true]:after{transform:rotate(225deg);margin-bottom:0}
+#ranges:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;grid-column:1/-1;background:var(--bg);padding:12px;border-radius:9px}
+.range{display:grid;grid-template-columns:auto minmax(0,114px) auto minmax(0,114px);gap:8px;align-items:center;font-size:13px}
+#total{text-align:right;color:var(--muted);font-size:13px}
+.scroll{overflow:auto;max-height:calc(100dvh - 305px);min-height:min(170px,30vh);scrollbar-width:thin}
+table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;text-align:right;font-size:13px}
+th,td{padding:10px 12px;border-bottom:1px solid #eaf0f3}
+th{position:sticky;top:0;z-index:1;color:var(--muted);background:var(--bg);font-weight:500;font-size:12px}
+tr>:nth-child(-n+2){text-align:left}
+tbody tr[data-index]{cursor:pointer}
+tbody tr[data-index]:is(:hover,:focus-within){background:#f3fbf9}
+.name{border:0;padding:3px 0;color:var(--ink);font-weight:650;text-align:left;overflow-wrap:anywhere;white-space:normal}
+td:first-child{max-width:240px}
+.flag,.state{display:inline-block;font-size:12px;font-weight:500;padding:2px 6px;border-radius:5px;color:#476078;background:#edf3f8}
+.flag{background:var(--tint);color:#00685e}.state+.state,.flag+.state{margin-left:4px}
+.low{color:#98500b;background:#fff2da;border-radius:4px;padding:2px 4px}
+#pages{justify-content:center;margin:14px auto;gap:20px;font-size:13px}
+#pages[hidden]{display:none}#pages button{padding:5px 12px}.scroll:last-of-type{margin-bottom:12px}
+#rows .empty{text-align:center;color:var(--muted);padding:46px 0}
+dialog{color:inherit;width:min(710px,96vw);max-height:92dvh;padding:0;overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 90px #112b4266}
+dialog::backdrop{background:#10253d66}
+#body{padding:0 20px 20px}
+.person{position:sticky;top:0;z-index:2;background:white;padding:16px 0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.person button{margin-left:auto;flex-shrink:0;font-size:13px}
+.metrics,.stats4,.two,.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:6px;margin:12px 0}
+.metrics>div,.stats4>div,.steps>span,.two section{background:var(--bg);padding:9px;border-radius:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.metrics button,strong{display:block;font-weight:650;color:var(--ink);font-size:15px}
+.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.steps .ok{color:var(--accent);background:var(--tint)}
+details{padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
+summary{font-weight:600;color:var(--ink)}summary .flag,summary small{margin-left:8px}
+details[open]>summary{margin-bottom:9px}details p{font-size:13px;margin:6px 0}details details{background:#fbfcfd}
+.official{font-size:13px}.two{grid-template-columns:1fr 1fr}.two img{max-width:100%;height:auto}
+button[data-src]{border:0;padding:1px 0;border-radius:2px;background:transparent;text-decoration:underline dotted #9cabb7;text-underline-offset:4px}
+button[data-src]:hover{color:var(--accent);text-decoration-color:currentColor}
+#tip{position:fixed;z-index:5;max-width:min(300px,calc(100vw - 24px));padding:9px 12px;background:#132c43;color:#fff;font-size:12px;line-height:1.65;box-shadow:0 4px 20px #102f451e;border-radius:8px;overflow-wrap:anywhere;pointer-events:none}
+@media(max-width:950px){
+ th:nth-child(3),td:nth-child(3),th:nth-child(8),td:nth-child(8){display:none}
+ #filters{grid-template-columns:minmax(0,1fr) auto auto auto}
+ th,td{padding:9px 7px}
 }
-function openPerson(i){let p=people[i];el('body').innerHTML='<h2>@'+esc(p.n)+'</h2>'+p.samples.map(s=>'<p>'+esc(s.stage)+'　'+esc(s.sku||s.title)+'</p>').join('')+p.tracks.map(t=>'<section><b>'+esc(t.sku)+'　'+(t.recommended?'建议通过 · 人工审批':'合作进度')+'</b><br>'+Object.entries(t.checks||{}).map(([k,v])=>(v?'✓ ':'○ ')+esc(k)).join('　')+'</section>').join('')+officialCard(p);el('drawer').showModal();el('drawer').scrollTop=0}
-el('filters').oninput=()=>{page=0;render()};el('reset').onclick=()=>{fields.forEach(x=>x.value='');tab=page=0;render()};render()
-</script></html>
+@media(max-width:740px){
+ .board{padding:0 10px}.wrap{width:96%}.title{margin:14px 4px 9px}
+ #filters{grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:10px 0}
+ #filters input,#filters button{padding:7px;font-size:13px}#total{grid-column:1/-1;text-align:left}
+ .range{width:100%;grid-template-columns:50px minmax(0,1fr) auto minmax(0,1fr)}
+ th:nth-child(5),td:nth-child(5),th:nth-child(7),td:nth-child(7){display:none}
+ .scroll{max-height:none}#body{padding:0 12px 12px}.metrics,.stats4,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .two{grid-template-columns:1fr}header .wrap{gap:7px}header small{font-size:11px}
+ td:nth-child(2){white-space:normal}.flag,.state{margin:1px 2px!important}
+}
+@media(max-width:490px){
+ th:nth-child(4),td:nth-child(4){display:none}
+ #filters{grid-template-columns:1fr auto auto}
+ #query{grid-column:1/-1}#total{grid-column:auto;text-align:right}
+ td:first-child{width:46%}td:nth-child(2){width:30%}
+ th,td{padding:9px 4px}.person h2{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap line"><b>ANBIUX</b> 巴西站　/　达人合作 <small class="end">私有云 · 只读</small></div></header>
+<main class="wrap">
+ <div class="line title"><h1>达人管理</h1>
+ <button class="muted end" data-src="样品记录的同步时间，按北京时间显示。各项联盟指标按达人分别更新。">样品快照 <span id="stamp">SNAP</span></button></div>
+ <section class="board" aria-label="达人名单">
+  <nav id="tabs" aria-label="按状态筛选"></nav>
+  <div id="filters" role="search">
+   <input id="query" type="search" placeholder="搜索账号或商品" aria-label="搜索账号或商品" autocomplete="off">
+   <button id="rangeToggle" aria-expanded="false" aria-controls="ranges">粉丝与均播</button>
+   <button id="reset">重置</button>
+   <output id="total" aria-live="polite"></output>
+   <div id="ranges" hidden>
+    <div class="range">粉丝<input type="number" min="0" placeholder="下限" aria-label="粉丝下限">至<input type="number" min="0" placeholder="上限" aria-label="粉丝上限"></div>
+    <div class="range">带货均播<input type="number" min="0" placeholder="下限" aria-label="均播下限">至<input type="number" min="0" placeholder="上限" aria-label="均播上限"></div>
+    <small>含上下限，已筛选的指标排除缺失值</small>
+   </div>
+  </div>
+  <div class="scroll" id="list">
+   <table aria-label="达人合作记录"><thead><tr>
+    <th>达人账号</th><th>样品状态</th><th>等级</th><th>粉丝</th><th>带货均播</th><th>预计发布率</th><th>近 30 天 GMV</th><th>成交件数</th>
+   </tr></thead><tbody id="rows"></tbody></table>
+  </div>
+  <nav id="pages" class="line" aria-label="翻页"><button id="prev">上一页</button><span id="position"></span><button id="next">下一页</button></nav>
+ </section>
+</main>
+<dialog id="drawer" aria-labelledby="personName"><div id="body"></div></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<script>
+// The static exporter injects only a read-only roster and the shared card renderer.
+const people=[/*DATA*/][0]||[],el=id=>document.getElementById(id)
+const esc=x=>String(x??'—').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const time=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):''
+const link=(u,t)=>/^https:\/\/www\.tiktok\.com\/@[\w.]+\/video\/\d+$/.test(u)?'<a target="_blank" rel="noreferrer" href="'+esc(u)+'">'+esc(t)+'</a>':''
+const fmt=x=>typeof x==='number'?x.toLocaleString('zh-CN'):esc(x===''?null:x)
+const d={syncCounts:{paused:true}}
+/*CARD*/
+const groups=['全部','待审核','官方详情','建议通过','处理中','已发货','已完成']
+const fields=[...document.querySelectorAll('#filters input')],drawer=el('drawer'),tip=el('tip')
+const key=x=>String(x??'').trim().toLowerCase()
+const verified=p=>p.creatorDetail&&(!p.creatorDetail.n||p.creatorDetail.n===p.n)?p.creatorDetail:null
+const roster=people.map((p,i)=>{
+ const tracks=p.tracks||[],samples=p.samples||[],stages=p.stages||[...new Set(samples.map(s=>s.stage).filter(Boolean))]
+ const detail=verified(p),recommended=tracks.some(t=>t.recommended)
+ const search=key([p.n,...samples.flatMap(s=>[s.sku,s.title,s.stage,s.pid]),...tracks.map(t=>t.sku)].join(' '))
+ return {i,p,tracks,samples,stages,detail,recommended,search}
+})
+const memberships=groups.map((label,i)=>i===0?roster:roster.filter(r=>i===2?r.detail:i===3?r.recommended:r.stages.includes(label)))
+let tab=0,page=0,filtered=roster,anchor=null,hoverTimer=0
+const perPage=30,reduce=matchMedia('(prefers-reduced-motion: reduce)')
+function reveal(node,dy=4){
+ if(reduce.matches||!node.animate)return
+ node.getAnimations().forEach(a=>a.cancel())
+ node.animate([{opacity:.35,transform:'translateY('+dy+'px)'},{opacity:1,transform:'translateY(0)'}],{duration:170,easing:'cubic-bezier(.2,.65,.3,1)'})
+}
+function hideSource(){
+ clearTimeout(hoverTimer)
+ anchor?.removeAttribute('aria-describedby')
+ tip.hidden=true
+ anchor=null
+}
+function showSource(button){
+ hideSource()
+ if(!button.isConnected)return
+ anchor=button
+ ;(drawer.open?drawer:document.body).append(tip)
+ tip.textContent=button.dataset.src
+ button.setAttribute('aria-describedby','tip')
+ tip.hidden=false
+ const rect=button.getBoundingClientRect()
+ tip.style.left=Math.max(10,Math.min(innerWidth-tip.offsetWidth-10,rect.x+rect.width/2-tip.offsetWidth/2))+'px'
+ tip.style.top=Math.max(8,rect.bottom+tip.offsetHeight+16<=innerHeight?rect.bottom+8:rect.top-tip.offsetHeight-8)+'px'
+ reveal(tip,2)
+}
+document.addEventListener('pointerover',e=>{
+ const button=e.target.closest('[data-src]')
+ if(button&&e.pointerType==='mouse'&&button!==anchor&&!button.contains(e.relatedTarget)){
+  clearTimeout(hoverTimer)
+  hoverTimer=setTimeout(()=>showSource(button),360)
+ }
+})
+document.addEventListener('pointerout',e=>{
+ const button=e.target.closest('[data-src]')
+ if(e.pointerType==='mouse'&&button&&!button.contains(e.relatedTarget))hideSource()
+})
+document.addEventListener('focusin',e=>{if(e.target!==anchor)hideSource();if(e.target.matches('[data-src]:focus-visible'))showSource(e.target)})
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-src]')
+ if(button){showSource(button);return}
+ hideSource()
+ const row=e.target.closest('tr[data-index]')
+ if(row)openPerson(Number(row.dataset.index))
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&anchor){e.preventDefault();hideSource()}})
+document.addEventListener('scroll',hideSource,true)
+window.addEventListener('resize',hideSource)
+drawer.addEventListener('close',hideSource)
+drawer.addEventListener('click',e=>{if(e.target===drawer)drawer.close()})
+function source(value,origin,low=false){
+ return '<button data-src="'+esc(origin)+'">'+(low?'<span class="low">'+fmt(value)+'</span>':fmt(value))+'</button>'
+}
+function metrics(r){
+ const {p,detail}=r,rate=detail?.cooperation?.预计发布率
+ const sync=time(detail?.at),from='联盟达人详情'+(sync?' · '+sync+' 北京时间':'')
+ const result=[
+  ['等级',detail?.profile?.level,from+' · 达人等级'],
+  ['粉丝',p.fans,detail?.profile?.fans!=null?from+' · 账号粉丝数':'达人档案 · 粉丝数'],
+  ['带货均播',p.avg,from+' · 仅带货视频的平均播放量'],
+  ['预计发布率',rate,from+' · 合作指标。低于 30% 仅提醒。',parseFloat(rate)<30],
+  ['近 30 天 GMV',p.gmv30,detail?.gmv!=null?from+' · 近 30 天成交金额（雷亚尔）':'样品或达人快照 · 近 30 天成交金额（雷亚尔）'],
+  ['成交件数',p.units30,detail?.units!=null?from+' · 近 30 天成交件数':'样品或达人快照 · 近 30 天成交件数']
+ ]
+ return result.map(([label,value,origin,low])=>[label,source(value,value==null||value===''?label+' · 当前快照暂无数据':origin,low)])
+}
+function inRange(value,min,max){
+ if(!min&&!max)return true
+ return value!=null&&value!==''&&Number.isFinite(+value)&&(!min||+value>=+min)&&(!max||+value<=+max)
+}
+el('tabs').innerHTML=groups.map((g,i)=>'<button data-tab="'+i+'">'+g+'<span>'+memberships[i].length+'</span></button>').join('')
+function filter(){
+ const [query,a,b,c,e]=fields.map(input=>key(input.value)),q=query.replace(/^@/,'')
+ filtered=memberships[tab].filter(({p,search})=>inRange(p.fans,a,b)&&inRange(p.avg,c,e)&&search.includes(q))
+ el('rangeToggle').firstChild.nodeValue='粉丝与均播'+([a,b,c,e].some(Boolean)?' · 已筛选':'')
+ for(const button of el('tabs').children)button.setAttribute('aria-pressed',String(+button.dataset.tab===tab))
+ el('total').textContent='共 '+filtered.length+' 位'
+ page=0
+ render()
+}
+function render(motion=false){
+ hideSource()
+ el('rows').innerHTML=filtered.slice(page*perPage,(page+1)*perPage).map(r=>{
+  const state=(r.recommended?'<span class="flag">建议通过</span>':'')+r.stages.map(s=>'<span class="state">'+esc(s)+'</span>').join('')
+  return '<tr data-index="'+r.i+'"><td><button class="name" aria-haspopup="dialog">@'+esc(r.p.n)+'</button></td><td>'+(state||'—')+'</td>'+metrics(r).map(([,value])=>'<td>'+value+'</td>').join('')+'</tr>'
+ }).join('')||'<tr><td colspan="8" class="empty">'+(people.length?'没有匹配的达人，请调整筛选条件':'暂无达人记录')+'</td></tr>'
+ const pages=Math.ceil(filtered.length/perPage)
+ el('position').textContent=(page+1)+' / '+Math.max(1,pages)
+ el('prev').disabled=page===0;el('next').disabled=page+1>=pages
+ el('pages').hidden=pages<=1
+ el('list').scrollTop=0
+ if(motion)reveal(el('rows'))
+}
+function openPerson(i){
+ const r=roster[i],{p,samples,tracks,detail}=r
+ hideSource()
+ const progress=tracks.map(t=>{
+  const checks=Object.entries(t.checks||{}),missing=checks.filter(([,ok])=>!ok)
+  const label=t.recommended?'建议通过 · 人工审批':missing.length?'待确认 '+missing.length+' 项':t.stage||'合作进度'
+  return '<details><summary>'+esc(t.sku||t.title)+'<span class="'+(t.recommended?'flag':'state')+'">'+esc(label)+'</span></summary>'+
+   '<div class="steps">'+checks.map(([k,v])=>'<span class="'+(v?'ok':'')+'">'+(v?'✓ ':'○ ')+esc(k)+'</span>').join('')+'</div>'+
+   (t.routes||[]).map(reason=>'<p>'+esc(reason)+'</p>').join('')+'</details>'
+ }).join('')
+ const records=samples.length?'<details><summary>样品记录<small>'+samples.length+' 份</small></summary>'+samples.map(s=>'<p><span class="state">'+esc(s.stage)+'</span>　'+esc(s.sku||s.title)+'</p>').join('')+'</details>':''
+ el('body').innerHTML='<div class="person"><h2 id="personName">@'+esc(p.n)+'</h2><button id="closePerson" autofocus>关闭 ×</button></div>'+
+  '<div class="metrics">'+metrics(r).map(([k,v])=>'<div>'+k+v+'</div>').join('')+'</div>'+
+  (progress?'<h4>合作进度</h4>'+progress:'')+records+
+  (detail&&typeof officialCard==='function'?'<details id="official"><summary>达人详情数据</summary></details>':'')
+ el('closePerson').onclick=()=>drawer.close()
+ const section=el('official')
+ if(section)section.addEventListener('toggle',()=>{
+  if(!section.open||section.dataset.loaded)return
+  section.insertAdjacentHTML('beforeend',officialCard({...p,detail:null,detailEligible:false}))
+  section.dataset.loaded=1
+  for(const strong of section.querySelectorAll('.stats4 strong')){
+   const label=strong.parentNode.firstChild.textContent
+   strong.innerHTML=source(strong.textContent,'联盟达人详情 · '+label+(time(detail.at)?' · '+time(detail.at)+' 北京时间':''))
+  }
+ })
+ drawer.showModal();drawer.scrollTop=0
+ reveal(drawer,10)
+}
+function ranges(open){
+ el('ranges').hidden=!open
+ el('rangeToggle').setAttribute('aria-expanded',String(open))
+ if(open)reveal(el('ranges'))
+}
+el('rangeToggle').onclick=()=>ranges(el('ranges').hidden)
+el('tabs').onclick=e=>{
+ const button=e.target.closest('[data-tab]')
+ if(!button||tab===+button.dataset.tab)return
+ tab=+button.dataset.tab;filter();reveal(el('rows'))
+}
+el('prev').onclick=()=>{if(page>0){page--;render(true)}}
+el('next').onclick=()=>{if((page+1)*perPage<filtered.length){page++;render(true)}}
+el('filters').oninput=filter
+el('reset').onclick=()=>{fields.forEach(x=>x.value='');tab=0;ranges(false);filter();el('query').focus()}
+if(el('stamp').textContent==='S'+'NAP')el('stamp').textContent='—'
+filter()
+</script>
+</body>
+</html>

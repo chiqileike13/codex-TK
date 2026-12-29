@@ -448,7 +448,14 @@ thead th{background:#f8f9fc;border-color:var(--edge);color:#545c75;font-size:13p
  #rows .masked{display:none}#rows .alias{font-size:12px}
 }
 @media(max-width:540px){
- main .tools{margin-left:auto}main>.row{gap:6px 4px}
+ main>.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ main>.row h1{grid-area:1/1}main>.row #batchReview{grid-area:1/2;justify-self:end}
+ main>.row .tools{grid-area:2/1;justify-self:start;margin:0}
+ main>.row .sync{grid-area:2/2;justify-self:end;margin:0}
+ main>.row #stamp{grid-column:1/-1}
+ #cohort .strip:has(button:nth-of-type(5)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #cohort .strip:has(button:nth-of-type(5)) button:not(:first-of-type){align-items:center;justify-content:space-between;flex-direction:row;grid-column:auto;padding:5px;min-height:30px}
+ #cohort .strip:has(button:nth-of-type(5)) button:not(:first-of-type) b{margin:0}
  main h1{font-size:19px}
  #handoffBar .summaryCopy{flex-basis:100%}
  #handoffBar .sendTk{width:100%;padding:10px 12px}
@@ -510,7 +517,7 @@ function handoffState(){
  focus.disabled=handingOff||!count||tooMany
  focus.textContent=handingOff?'正在准备名单…':'带入达人管理 · '+count.toLocaleString('zh-CN')+' 人'
  $('selectionTitle').textContent=tooMany?'请缩小筛选范围':count?'当前筛选 · '+count.toLocaleString('zh-CN')+' 人':'暂无符合条件的达人'
- $('selectionHelp').textContent=tooMany?'每批最多带入 2,000 人，请先筛选。':'仅交接当前范围，在达人管理中核验 UID，不发送消息。'
+ $('selectionHelp').textContent=tooMany?'每批最多带入 2,000 人，请先筛选。':'仅核验所选账号的 UID，不发送消息。'
  if($('sendPersonToTk'))$('sendPersonToTk').disabled=handingOff
 }
 async function handoff(people){

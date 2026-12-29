@@ -1,6 +1,20 @@
 'use strict'
 const {engine,read,atomic}=require('./inbox.cjs'),{file}=require('./panel-sync.cjs'),fs=require('fs'),path=require('path')
 const get=(x,d={})=>fs.existsSync(x)?read(x):d, data=(x,d)=>get(file(x),d), safe=n=>/^[a-zA-Z0-9._]{1,64}$/.test(n)
+// The room snapshot includes the sender line. A full conversation omits it.
+// Preserve the full thread only for the very same verified, text-only turn.
+function sameShopTurn(p,snap,rows,receipt){
+ const t=p.thread,old=t?.rows?.at(-1),current=rows.at(-1)
+ if(!t?.full||t.n!==p.n||!snap.selected||snap.draft||snap.failed||snap.name&&snap.name!==p.n||
+    receipt?.handle!==p.n||!receipt.reply||receipt.reply!==old?.body||old.side!=='out'||current?.side!=='out'||
+    !old.time||current.time!==old.time||old.pics?.length||current.pics?.length||snap.messages.at(-1).image)return false
+ const incoming=t.rows.at(-2),prev=rows.at(-2)
+ if(incoming?.side!=='in'||prev?.side!=='in'||!incoming.body||incoming.body!==prev.body||
+    !incoming.time||incoming.time!==prev.time||incoming.pics?.length||prev.pics?.length)return false
+ const label=current.body.split('\n')[0]
+ if(!label||label===p.n||current.body!==label+'\n'+old.body)return false
+ return rows.slice(0,-2).some(r=>r.side==='out'&&(r.body===label||r.body.startsWith(label+'\n')))
+}
 // A reviewed discussion is evidence for this application only. Explicit staff picks stay independent.
 function discussionPick(p,pick,open,flow){
  if(pick?.source!=='verifiedDiscussion')return pick
@@ -119,6 +133,8 @@ function build({names:requested}={}){
  }
  }
  const seen=get(path.join(engine,'seen.json'))
+ const latestSent=new Map()
+ for(const x of Object.values(seen))if(x?.status==='sent'&&wantedName(x.handle)&&Date.parse(x.at)>(Date.parse(latestSent.get(x.handle)?.at)||0))latestSent.set(x.handle,x)
  if(!scope)for(const x of Object.values(seen))if(x?.status==='sent')add(x.handle,'已回读',x.reply,x.at)
  const runs=get(path.join(engine,'last-run.json')), {scan,sent,usage,start,review:pending}=runs
  const prior=scope?null:pendingOnly&&recentPending.previousAt?{at:recentPending.previousAt,stages:{待审核:[]}}:data('previousSamples',null),old=new Set(pendingOnly&&recentPending.previousAt?recentPending.previousNames:prior?samples(prior).filter(x=>x.stage==='待审核').map(x=>x.n):[])
@@ -154,7 +170,7 @@ function build({names:requested}={}){
  return {time,pics:x.pics||[],body:body||(x.image?'[图片 · 请在 TikTok 查看原图]':''),side:/^(在达人回复之前|免费样品申请已|商品已添加到橱窗|无法提供超过)/.test(body)?'system':x.side}
  })
  const old=p.thread?.rows||[],last=rows.at(-1)
- if(!old.length||old.at(-1).side!==last.side||old.at(-1).body!==last.body){
+ if(!old.length||old.at(-1).side!==last.side||old.at(-1).body!==last.body&&!sameShopTurn(p,snap,rows,latestSent.get(p.n))){
  let overlap=Math.min(old.length,rows.length)
  while(overlap&&!old.slice(-overlap).every((x,j)=>x.side===rows[j].side&&x.body===rows[j].body))overlap--
  p.thread={local:true,at:snap.at,full:false,rows:overlap?[...old,...rows.slice(overlap)]:rows}

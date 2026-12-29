@@ -20,6 +20,19 @@ const run=(x={})=>{
  a.equal(found,count===1)
  return count
 }
+test('recycled invisible search rows never receive a click; two visible matches still stop',()=>{
+ const choose=(visible,draft='')=>{
+  const clicked=[]
+  const doc={hidden:false,querySelector:q=>q==='#imTextarea'?{value:draft}:{value:'test.one'},
+   querySelectorAll:()=>visible.map((on,i)=>({querySelector:()=>({innerText:'test.one',closest:()=>null,click:()=>clicked.push(i),getClientRects:()=>on?[{}]:[]})}))}
+  const ok=route.selectExactRow('test.one','100',doc,new URL('https://seller-br.tiktok.com/affiliate/im?shop_id=100'))
+  a.equal(ok,clicked.length===1);return clicked
+ }
+ a.deepEqual(choose([false]),[])
+ a.deepEqual(choose([false,true]),[1])
+ a.deepEqual(choose([true,true]),[])
+ a.deepEqual(choose([true,false],'unsent'),[])
+})
 test('recover only one exact displayed contact in the confirmed store, never a draft, prefix, or another query',()=>{
  a.equal(run(),1)
  for(const bad of [{hidden:true},{draft:'typing'},{query:'test'},{rows:['test.one.more']},{rows:['test.one','test.one']},

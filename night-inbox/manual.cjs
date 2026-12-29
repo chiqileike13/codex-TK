@@ -111,6 +111,11 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  const proof=catalog.data('works',{}),decisions=Object.values(review.load().batches||[]).flatMap(b=>b.rows)
  const allSamples=require('./offline-stage.cjs').resolveSamples(catalog.samples(raw),catalog.data('stage-checks',{}),Date.parse(latestApplications?.at)>Date.parse(raw.at)?latestApplications.at:raw.at,roster)
+ for(const pending of require('./application-claim.cjs').supplements(roster,allSamples)){
+  allSamples.push(pending);applicants.add(pending.n)
+  if(!sampleSkus.has(pending.n))sampleSkus.set(pending.n,[])
+  if(!sampleSkus.get(pending.n).includes(pending.sku))sampleSkus.get(pending.n).push(pending.sku)
+ }
  const shots=catalog.data('sales-shots',{}),readings=catalog.data('image-readings',{})
  const evidenceFor=(n,m,p)=>sr.digest([27,byName.get(n)?.creatorDetail?.at,progressByName.get(n)?.map(t=>[t.sku,t.checks,t.routes]),shipments[n]?.at,followFocus[n]||null,m.slice(-5).map(x=>[x.platformId,x.side,x.body,x.imageMeaning]),p.device,p.fit,p.applied,p.note,p.followers,p.avgViews,
    allSamples.filter(x=>x.n===n).map(x=>[x.stage,x.title,x.pid]).sort(),
@@ -409,8 +414,9 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  if(canReview&&current&&request?.ack&&!held(n,m)){
   const quick=request.ack
+  if(quick.guide&&guideHistory.get(n)?.some(x=>x.includes(quick.guide.url))){r.status='changed';r.reason='同款 Brief 已有回执，重新核实';continue}
   r.dispatch='local';r.status='queued';r.applied=true;r.claimVerified=quick.verified.sku;r.replyZh=quick.zh
-  jobs.push({r,n,k,sig,item:{mayInvite:false},current,evidence,expected:sr.plan(cfg,n,a),remember,quick,claimProof:request.lookup})
+  jobs.push({r,n,k,sig,item:{mayInvite:false},current,evidence,expected:sr.plan(cfg,n,a),remember,quick,guide:quick.guide,claimProof:request.lookup})
   continue
  }
  if(canReview&&current&&request?.action?.action==='reply'&&invite.validated(current,request.lookup,request.action)&&!held(n,m)){
@@ -594,7 +600,11 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  try{
  if(held(n)){r.status='held';continue}
- const claimValid=()=>!job.claimProof||require('./application-claim.cjs').confirm(current,job.claimProof,productsForGuides)?.reply===pt
+ const claimValid=()=>{
+  if(!job.claimProof)return true
+  const verified=require('./application-claim.cjs').confirm(current,job.claimProof,productsForGuides)
+  return !!verified&&verified.guide?.url===guide?.url&&guides.attach(verified.reply,verified.guide,valid)===pt
+ }
  if(!claimValid()){r.status='changed';r.reason='当款申请信息已变化，需复核';continue}
  if(job.applicationLookup&&!invite.validated(current,job.applicationLookup,job.applicationPlan||job.quick)){r.status='changed';r.reason='样品核查过期或会话变化，重新核对';continue}
  if(advances&&(!followJobs.has(n)||!require('./selected-follow.cjs').recheck(current,followJobs.get(n),state))){r.status='changed';r.reason='当款信息已变，未发送';continue}

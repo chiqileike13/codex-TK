@@ -137,15 +137,15 @@ function draw(){
   el.querySelector('.tag').dataset.tip=p.sku.length?p.sku.map(s=>s.sku+' · '+(s.ready?s.routes.join('、'):'缺 '+s.missing.join('、'))).join('。'):p.active.length?'平台履约记录':'未匹配当前申请不代表未申请或已被拒绝'
   if(p.audit){
    const status=p.audit.status,mark=document.createElement('span')
-   mark.textContent=contactNames[p.audit.contact]||status;mark.className='auditMark'+(status==='已过期'?' expired':'')
+   mark.textContent=p.audit.historical?'此前已发':contactNames[p.audit.contact]||status;mark.className='auditMark'+(status==='已过期'?' expired':'')
    mark.dataset.tip=source(p)
-   if(!p.sku.length&&!p.active.length){
+   if(!p.sku.length&&!p.active.length&&!p.audit.historical){
     const tag=el.querySelector('.tag')
     tag.textContent=status==='已过期'?'申请已过期':p.product||status
     tag.dataset.tip=source(p)
     if(status==='已过期')tag.classList.add('warn')
    }
-   if(p.audit.contact||p.sku.length||p.active.length)el.querySelector('b').append(mark)
+   if(p.audit.historical||p.audit.contact||p.sku.length||p.active.length)el.querySelector('b').append(mark)
   }
   el.querySelector('.next').dataset.tip=p.audit?source(p):'根据当款进度和已回读的对话整理'
  }

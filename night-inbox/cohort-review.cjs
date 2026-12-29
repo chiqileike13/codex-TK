@@ -65,6 +65,18 @@ function project(p,note={}){
   fans:p.fans??null,avg:p.avg??null,rate:Number.isFinite(rate)?rate:null,detailAt:p.creatorDetail?.at,
   works,sourceAt:ok?note.turns:undefined,audit:ok?note.audit:undefined}
 }
+// A changed conversation invalidates its notes. Only retain a delivered fact
+// when its exact private receipt and the outgoing message still agree.
+function history(p,audit,records,seen){
+ const at=audit?.status==='已发送'?audit.at:audit?.contactAt
+ if(!at||!p.thread?.full||p.thread.failed)return
+ const matches=records.filter(r=>r.handle===p.n&&r.status==='sent'&&r.at===at&&r.receipt&&r.pt)
+ if(matches.length!==1)return
+ const r=matches[0],v=seen[r.receipt]
+ if(v?.handle!==p.n||v.status!=='sent'||v.reply!==r.pt)return
+ if(p.thread.rows.filter(row=>row.side==='out'&&row.body===r.pt).length!==1)return
+ return {status:'已发送',at,historical:true}
+}
 function load(file){
  const c=require('./inbox.cjs'),P=require('./panel-data.cjs')
  if(!/^[a-zA-Z0-9_-]+\.json$/.test(file))throw Error('batch filename')
@@ -80,12 +92,22 @@ function load(file){
   verify(p,map.get(p.n))
   for(const e of map.get(p.n))if(seen[e.id]?.status!=='sent'||seen[e.id].handle!==p.n)throw Error('ledger mismatch')
  }
- return {d,file,map,begin,end,sent}
+ return {d,file,map,begin,end,sent,seen}
 }
 function run(file){
- const {d,map,begin,end,sent}=load(file),c=require('./inbox.cjs')
+ const {d,map,begin,end,sent,seen}=load(file),c=require('./inbox.cjs')
  const notes=require('./panel-data.cjs').data('cohort-notes',{})[file]||{}
- const rows=d.people.map(p=>({...project(p,notes[p.n]),receipts:map.get(p.n).length}))
+ let records
+ const rows=d.people.map(p=>{
+  const row=project(p,notes[p.n])
+  if(row.stale){
+   records??=require('./review.cjs').load().batches.filter(b=>b.source==='规则内直接跟进').flatMap(b=>b.rows)
+   row.audit=history(p,notes[p.n]?.audit,records,seen)
+   row.memo=p.inboxPreview||row.latest?'有新来信，先前跟进结论已失效':'资料有变化，先前跟进结论已失效'
+   row.next=p.inboxPreview||row.latest?'核对新来信':'重新核对'
+  }
+  return {...row,receipts:map.get(p.n).length}
+ })
  const counts={}
  for(const r of rows)counts[r.group]=(counts[r.group]||0)+1
  const progress=require('./progress-sweep.cjs').project(d)
@@ -105,5 +127,5 @@ function run(file){
  c.atomic(state,{key,...data,progress:progress.rows})
  return summary
 }
-module.exports={steps,receipts,verify,anchor,project,load,run}
+module.exports={steps,receipts,verify,anchor,project,load,run,history}
 if(require.main===module)console.log(JSON.stringify(run(process.argv[2])))

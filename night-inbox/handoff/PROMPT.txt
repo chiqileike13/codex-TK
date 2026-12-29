@@ -1,0 +1,1 @@
+继续 TK 巴西达人回复规则审核。工作目录 D:\codex\TK。只读 night-inbox\handoff\START.md，然后运行 node night-inbox/handoff/next.cjs。沿用原规则、程序、数据库、人工锁和定时任务，不回读旧对话或全量日志。只审增量，按原话、中文翻译、建议巴葡回复、中译和 A/B 选项一次列出。无新增就简报并停止。只审规则，不外发、不审批、不改调度。

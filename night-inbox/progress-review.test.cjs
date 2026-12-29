@@ -1,0 +1,106 @@
+'use strict'
+const test=require('node:test'),a=require('node:assert/strict'),track=require('./product-track.cjs')
+const intro='Escada de inox 3,8 m. https://anbiux-br.pages.dev/inox-38/'
+const plan='Que tal mostrar como abrir, fechar e guardar a escada no chão, sem subir?'
+function check(turns,skus=['BXG-3.8-B'],opts={},seed={}){
+ const samples=skus.map((sku,i)=>({n:'case',sku,pid:String(i+1),stage:'待审核'}))
+ const rows=turns.map(x=>({side:x[0]==='>'?'out':'in',body:x.slice(1)}))
+ const p={n:'case',fans:100000,samples,thread:{full:true,rows},...opts}
+ track.attach([p],{[track.key('case',samples[0])]:{values:seed}},{});return p.tracks
+}
+const scenario=['>'+intro,'<Quero a de 3,8 m','>'+plan,'<Siiim, ótima ideia! Farei vídeos dessa forma']
+test('acceptance binds the preceding concrete example to only the chosen ladder',()=>{
+ const [t,u]=check(scenario,['BXG-3.8-B','BXG-3.2-B'])
+ a.ok(t.recommended);a.ok(!u.values.创意&&!u.values.型号&&!u.recommended)
+})
+test('a later follow-up cannot erase an accepted demonstration',()=>{
+ const [t]=check(['>'+intro,'<Pode ser a 3.80','>Nossa prioridade é mostrar o espaço que ela ocupa fechada, filmando do chão.','<Ótimo. Farei dessa forma','>Tudo bem?','<Obrigado'])
+ a.ok(t.recommended)
+})
+test('shop suggestions, conflicting measurements and unsafe ideas cannot qualify',()=>{
+ for(const text of ['Obrigado','Não vou fazer isso','Quanto custa?','Aguardo','Vou subir no telhado da minha casa','Sim, mas prefiro a de 3,2 m'])a.ok(!check([...scenario.slice(0,-1),'<'+text])[0].recommended,text)
+ a.ok(!check([...scenario,'<Desisti, não quero mais a parceria'])[0].recommended)
+ a.ok(!check(scenario,undefined,{}, {创意:false})[0].recommended)
+ a.ok(!check(scenario,['BXG-3.8-A','BXG-3.8-B']).some(t=>t.recommended))
+})
+test('a direct creator plan counts without repeating the shop wording',()=>{
+ a.ok(check(['>'+intro,'<Topo sim, gravo no quintal com a escada recolhida e o corte abrindo até os 3,8 m, tudo do chão.'])[0].recommended)
+})
+test('commerce data wins across profile, score and recommendation, missing remains unknown',()=>{
+ const values={创意:true,双向交流:true,型号:true}
+ for(const [avg,pass] of [[0,false],[272,false],[1999,false],[2000,true],[null,false]]){
+ const p={n:'case',avg:2235,creatorDetail:{n:'case',schema:2,commerce:{平均视频播放量:avg},all:{平均视频播放量:9999}}}
+ const t=track.gate(p,{stage:'待审核',sku:'BXG-3.8-A',pid:'p',views:2500},values,{family:'梯子',brief:true},[],true,false)
+ a.equal(t.recommended,pass)
+ }
+})
+test('device compatibility and offer remain distinct across families',()=>{
+ const [ipad,mac]=check(['>iPad https://anbiux-br.pages.dev/ipad-rosa-49463c/','<Tenho iPad A16, quero participar','>Que tal mostrar a capa virando suporte na mesa?','<Combinado, vou fazer assim!'],['IPAD-PINK-3','MAC-PINK-7'])
+ a.ok(ipad.recommended);a.ok(!mac.recommended&&!mac.values.型号)
+})
+
+test('no sales idiom or platform card counts as physical evidence',()=>{
+ a.ok(check([...scenario,'<Vou postar mais vídeos para escalar ainda mais'])[0].recommended)
+ a.ok(!check([...scenario,'<Sim, subir em cima da casa e mostrar a escada compacta'])[0].recommended)
+ a.ok(!check(['>'+intro,'<Sim gravo bastante conteúdo de ferramentas na obra'])[0].values.创意)
+ a.ok(!check(['>Oi!','<Já consegui solicitar a amostra grátis da capa para o iPad A16'],['IPAD-PINK-3'])[0].values.型号)
+})
+test('a greeting and a question do not obscure an explicit commitment to a specified demonstration',()=>{
+ const [t]=check(['>Escada de inox 3,8 m. '+plan+' '+intro,'<Oi, tudo bem? Adorei a sugestão! Assim que chegar começo a gravar seguindo essa linha!'])
+ a.ok(t.recommended)
+ a.ok(!check(['>'+intro,'>Você já vendeu escada? Que tal mostrar como guardar?', '<Sim'])[0].recommended)
+ a.ok(!check(['>'+intro,'>Que tal mostrar como guardar? Você já vendeu escada?', '<Sim'])[0].values.创意)
+})
+test('a mismatched choice cannot inherit a plan from another size',()=>{
+ a.ok(!check([...scenario,'<Prefiro a de 5,6 m'])[0].recommended)
+ a.ok(!check(['>'+intro,'<Sim, prefiro a de 5,6 m','<Vou mostrar abrindo na obra'])[0].values.创意)
+})
+
+test('ground-only correction must be accepted, renewed risk overrides it again',()=>{
+ const hazard='<Vou subir no telhado para gravar'
+ const turns=[...scenario,hazard,'>Grave do chão, sem subir.']
+ a.ok(!check(turns)[0].recommended)
+ a.ok(check([...turns,'<Combinado!'])[0].recommended)
+ a.ok(!check([...turns,'<Combinado!',hazard])[0].recommended)
+})
+test('known facts suppress only matching pending questions',()=>{
+ const [t,u]=check(scenario,['BXG-3.8-B','BXG-3.2-B'])
+ const {answered}=require('./progress-evidence.cjs')
+ a.ok(answered([t,u],'Qual tamanho de escada você prefere?'))
+ a.ok(answered([t],'Como você pretende gravar?'))
+ a.ok(answered([t],'Já divulgou escadas?'))
+ a.ok(!answered([t,u],'Como pretende mostrar a de 3,2 m?'))
+ a.ok(!answered([t],'Tudo certo com a entrega?'))
+})
+test('unchanged sweeps skip, changed and empty batches replace previous derived rows, races retry',()=>{
+ const {sweep}=require('./progress-sweep.cjs')
+ let key=1,builds=0,writes=0,out,tracks=check(scenario)
+ const run=()=>sweep({signature:()=>key,read:()=>out,write:v=>{writes++;out=v},build:()=>{
+  builds++
+  if(key===3)key=4
+  return {people:[{n:'case',tracks}]}
+ }})
+ a.equal(run().recommended,1);a.ok(run().unchanged);a.equal(builds,1)
+ key=2;tracks=check([...scenario,'<Desisti']);a.equal(run().recommended,0)
+ key=3;tracks=[];a.equal(run().people,0);a.equal(builds,4);a.equal(writes,3)
+ key=5;tracks=check(scenario);tracks.push(tracks[0]);a.throws(run,/duplicate/);a.equal(writes,3)
+})
+
+test('scheduled official reads require a complete pending flow and skip current, held and cooling down profiles',()=>{
+ const {refreshCandidates}=require('./progress-sweep.cjs')
+ const p={n:'case',tracks:check(scenario),detailEligible:true,detail:'local'}
+ a.deepEqual(refreshCandidates([p],{}),['case'])
+ a.deepEqual(refreshCandidates([p],{case:{at:new Date()}}),[])
+ for(const q of [{reviewHold:true},{creatorDetail:{schema:2,n:'case',at:new Date()}},{tracks:check(['>'+intro])},{detailEligible:false},{tracks:[{...p.tracks[0],deferred:true}]}])a.deepEqual(refreshCandidates([{...p,...q}],{}),[])
+})
+
+test('an attached product list never overrides the written brief, unrelated questions do not delete a plan',()=>{
+ const [t,u]=check(['>'+intro+'\nEscada Retrátil 3,8 m\n免费样品\nEscada Retrátil 3,2 m','<Sim tenho interesse','<Vou fazer o vídeo em casa mostrando como guardar.'],['BXG-3.8-A','BXG-3.2-C'])
+ a.ok(t.values.创意&&!u.values.创意)
+ const [v]=check(['>'+intro,'<Consegui solicitar a amostra de 3,8 m. Ainda não produzi conteúdo de escadas. Quero gravar mostrando como guardar na garagem. Apareceu pra vocês?'])
+ a.ok(v.recommended)
+})
+test('a specific two-ladder plan needs explicit agreement to both and never supplies a missing brief',()=>{
+ const [a1,b,c]=check(['>'+intro,'<A de 3,90 e a de 5,6','>As de 3,9 m e 5,6 m são de aço carbono. Na live, que tal mostrar como guardar cada uma fechada?', '<Sim sim'],['BXG-3.8-B','TG-3.9-C','TG-5.6-D'])
+ a.ok(!a1.values.创意&&b.values.创意&&c.values.创意&&!b.recommended&&!c.recommended)
+})

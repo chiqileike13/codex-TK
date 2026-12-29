@@ -1,0 +1,884 @@
+﻿<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ANBIUX · 达人工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#16233c;font:14px/1.6 "Microsoft YaHei",sans-serif}header{display:flex;align-items:center;gap:16px;background:#142740;color:white;padding:17px 4%;flex-wrap:wrap}header b{letter-spacing:2px}small,.sub{color:#65758b;font-size:12px}header small{color:#b6c8da}main{width:min(94%,1440px);margin:28px auto}h1{font-size:25px;margin:0}h3{margin:15px 0 7px}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.push{margin-left:auto}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dbe2ea;background:white;border-radius:9px;padding:8px 13px}button{cursor:pointer}button:hover,tr:hover{background:#eef8f7}button.on,.primary{background:#08766e;color:white;border-color:#08766e}button:disabled{opacity:.6}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:20px 0}#cards button{text-align:left;padding:16px;border-top:3px solid #109b8e}#cards strong{display:block;font-size:28px;font-weight:600}#cards button:first-child{border-top-color:#dc913b}#cards span{font-size:11px;opacity:.8}.box,details{background:white;border:1px solid #e2e7ee;border-radius:12px;padding:15px;margin:12px 0}summary{cursor:pointer;font-weight:bold}a{color:#00766c;text-decoration:none}a:hover{text-decoration:underline}.tag{display:inline-block;background:#e4f5f2;color:#09675f;border-radius:5px;padding:2px 7px;font-size:12px;margin:2px}.warn{background:#fff2de;color:#915315}.table{overflow:auto;max-height:65vh;margin-top:10px}table{border-collapse:collapse;text-align:left;width:100%;min-width:850px}th{position:sticky;top:0;background:#f1f5fa;z-index:1;font-size:12px;color:#627086}th,td{padding:12px;border-bottom:1px solid #e9eef4}td:last-child{max-width:310px}td:first-child{font-weight:600}tr{cursor:pointer}dialog{margin:0 0 0 auto;border:none;width:min(600px,100%);height:100%;max-height:100%;padding:26px;color:inherit}dialog::backdrop{background:#182b4260}dialog p{overflow-wrap:anywhere;padding:8px;background:#f4f7fa;border-radius:6px}dialog textarea,dialog input{width:100%;margin:5px 0}#notice{color:#935209}#tabs button{font-size:13px;padding:6px 11px}.ball{background:#5ce4c8;border-radius:50%;width:8px;height:8px}#q{min-width:215px}h2{font-size:21px;overflow-wrap:anywhere}
+
+main{margin:20px auto;max-width:1360px}header{padding:12px 4%}#cohort{display:none}#cards{grid-template-columns:repeat(4,1fr);margin:14px 0}#cards button{border-top-width:2px;padding:11px 18px}#cards strong{display:inline-block;margin-left:12px;font-size:23px}#cards button>span{display:none}.box{padding:14px}.table{max-height:65vh}td,th{padding:10px 14px;font-variant-numeric:tabular-nums}th{white-space:nowrap}th[data-sort]{cursor:pointer}td.num,th[data-sort]{text-align:right}td:first-child button{padding:0;border:0;background:none;display:flex;align-items:center;gap:12px;font-weight:600;color:#18304b;text-align:left}td:first-child small{display:block;font-weight:400}td:first-child button:hover{color:#08766e}.ava{width:42px;height:42px;flex:none;object-fit:cover;border-radius:50%;display:inline-grid;place-items:center;background:#ddece9;color:#12766b;font-size:15px;font-weight:bold}h2 .ava{vertical-align:middle;margin-right:10px;width:54px;height:54px}.sync{position:relative;padding:0;border:0;background:none;margin:0}.sync summary{color:#08766e;border:1px solid #c8dfde;padding:7px 12px;border-radius:8px}.sync>div{position:absolute;right:0;top:45px;background:white;border:1px solid #e2e7ee;border-radius:12px;z-index:5;min-width:150px;box-shadow:0 8px 24px #10234015;padding:8px}.sync button{display:block;width:100%;border:0}#tabs{flex:1}.morefilter{max-width:160px}#q{flex:1}#how{white-space:nowrap}#msgs{max-height:250px;overflow:auto}#notice:empty{display:none}#tabs button{border:none}#tabs button:not(.on){background:#f3f6fa}#tabs button:hover{color:#08766e;background:#d8eeeb}@media(max-width:780px){#cards{grid-template-columns:repeat(2,1fr)}#stamp{display:none}#how{width:100%}#tabs{flex-basis:100%}#q{min-width:140px}main{width:96%}}
+.sync.push{margin-left:auto}#tabs{gap:6px}#tabs button{padding:5px 9px}#tabs button:nth-child(n+4){display:none}#cards button{display:flex;align-items:center;justify-content:space-between}#cards strong{white-space:nowrap}#cards button.on{color:white}.ava{border:1px solid #e0eceb}td:first-child button{font-size:14px}td.num{font-variant-numeric:tabular-nums}.table{max-height:68vh}td:first-child{width:26%}#q{min-width:160px}#tier,#ch,#more{max-width:130px}#how{font-size:11px}button[data-sync]{white-space:nowrap}
+
+#cohort{display:block;padding:17px 20px}#cohort b{font-size:16px}#cohort summary{font-weight:400;color:#176e66}#cohort details{padding:0;border:none;margin:8px 0 0}#cohort .row{gap:16px}#msgTitle{font-size:14px;color:#176e66;white-space:nowrap}#cards{display:none}#rows .ava{width:46px;height:46px}.bubble{max-width:87%;padding:9px 13px;border-radius:12px;background:#f0f3f7;white-space:pre-wrap;word-break:break-word;margin:4px 0 10px}.out .bubble{background:#e1f5ef;margin-left:auto}.out{text-align:right}.out .bubble{text-align:left}.system{font-size:12px;text-align:center;color:#66758a;margin:12px 0}.bubble img{max-width:100%;max-height:240px;border-radius:8px;margin:4px}.bubble a{overflow-wrap:anywhere}.thread{margin-top:14px}.thread small{font-size:11px}.thread .system .bubble{background:transparent;margin:auto;padding:4px}.summaryNum{font-size:20px;color:#08766e;margin:0 3px}.box select{min-width:155px}#q{max-width:420px}.box .row{gap:12px}.summaryLine{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:5px}#detail h2{display:flex;align-items:center}#detail>details{padding:12px}.out small{display:block}#detail h3{font-size:14px}#detail summary{cursor:pointer}#cohort .row b{font-weight:600}
+.product{display:flex;align-items:center;gap:12px;margin:8px 0}.product img{width:76px;height:76px;object-fit:contain;border-radius:7px;background:white}.product a{margin-left:auto}.product a img{height:95px} 
+.pick{position:relative}.pick>button{width:147px;text-align:left}.pick>button:after{content:"⌄";float:right}.pick>div{position:absolute;top:105%;right:0;z-index:10;background:white;padding:6px;border:1px solid #dae4ed;border-radius:12px;box-shadow:0 8px 26px #152c491c;width:188px}.pick label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:7px;border-radius:6px}.pick label:hover,.pick label:has(:checked){background:#edf8f6;color:teal}.pick label input{width:15px;height:15px;min-width:0;flex:none;accent-color:teal}.pick small{margin-left:auto}.metrics,.briefGrid{display:grid;grid-template-columns:repeat(5,1fr);margin:12px 0;gap:8px}.metrics div,.briefGrid>div{padding:10px 14px;background:#f5f8fb;border-radius:10px}.metrics div:first-child{background:#e8f7f3}.metrics small{display:block}#cohort .metrics b{font-size:21px}.briefGrid{grid-template-columns:1fr 1fr}.todo{margin-top:8px}.todo small{display:block}.todo button{padding:3px 7px;margin:3px 0;height:auto;font-size:12px}@media(max-width:740px){.metrics{grid-template-columns:repeat(3,1fr)}.briefGrid{grid-template-columns:1fr}.pick>div{right:auto;left:0}}
+
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:stretch}.strip strong{flex:0 0 144px;align-self:center}.strip small,.personRow small{display:block;font-weight:400}.strip button{flex:1 0 98px;height:auto;text-align:left;background:#f4f7fb;border:1px solid transparent;padding:9px 12px}.strip button:first-of-type{background:#eaf7f4}.strip button:hover,.personRow:hover{border-color:teal;background:#edf9f6}#cohort .strip b{font-size:20px;color:#066e66}.personRow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:6px 0;height:auto}@media(max-width:700px){.strip strong{flex-basis:100%}}
+.personRow span:last-child{white-space:normal;overflow-wrap:anywhere}.personRow small{line-height:1.6}
+.vip{display:inline-block!important;white-space:nowrap;font-size:12px!important;line-height:22px;padding:0 9px;border-radius:6px;background:#873707;color:#fff5cc;font-weight:700;vertical-align:middle;margin:2px 6px}
+tr.priority td{background:#fff4d5!important;border-bottom:1px solid #f1cb80}tr.priority td:first-child{box-shadow:inset 5px 0 #d97706}tr.priority .ava{outline:2px solid #df951d;outline-offset:1px}tr.priority:hover td{background:#ffe9b3!important}
+.langBar{position:sticky;top:0;background:white;z-index:3;display:flex;gap:5px;align-items:center;padding:3px 0;flex-wrap:wrap}.langBar button{font-size:12px;padding:2px 7px;min-height:0;line-height:18px;border-radius:5px}.langBar small{font-size:11px}.reviewBox{padding:12px;border-left:3px solid #00857a;background:#eff9f7;overflow-wrap:anywhere}.reviewBox div{margin-top:7px;white-space:pre-line}.langBar [aria-pressed=true]{background:#00776d;color:white}.langBar small{margin-left:auto}.creatorStats{margin:12px 0;background:#f4f8fa;padding:12px;border-radius:10px;font-size:13px}.creatorGrid{display:grid;grid-template-columns:auto auto auto auto;gap:6px;text-align:right;margin-top:10px;font-variant-numeric:tabular-nums}.creatorGrid>:nth-child(4n+1){text-align:left}.creatorGrid b{font-weight:600}#cohort .strip button{padding:8px 12px}#cohort .strip{margin:8px 0 0}#cohort .strip strong{align-self:center}#copy{padding:0;background:none;border:0;color:inherit;font:inherit;cursor:copy}#copy:hover{text-decoration:underline;color:#00776d}#copyHint{font-size:12px;color:#00776d}.example{display:flex;gap:12px;align-items:center;margin:10px 0;font-size:12px}.example img{width:62px;height:82px;object-fit:cover;border-radius:7px}.example strong{display:block;margin:4px 0;color:#142741;font-size:13px}.creatorStats>small{display:block;margin-top:6px}#notice:empty{display:none}#notice:not(:empty){position:fixed;top:52px;right:24px;background:#163449;color:white;border-radius:8px;padding:9px 15px;z-index:100}.track{margin:10px 0;background:#f3f8fa;padding:10px;border-radius:7px}.example span{overflow-wrap:anywhere}.pick>div{max-height:340px;overflow:auto}.pick>button{width:130px}#q{max-width:310px}.bubble img{max-width:100%}.caseChoice{margin:10px 0;background:#eef8f6;padding:12px;border-radius:10px;line-height:1.5}.caseChoice button{width:100%;text-align:left;white-space:normal;margin:3px 0;height:auto}.caseChoice button[aria-pressed=true]{background:#00776b;color:white}.caseChoice p{margin:6px 0;overflow-wrap:anywhere}.caseChoice small{display:block;margin-top:6px}#inbox-review button{margin-top:5px;padding:4px 7px;min-height:28px}
+#drawer{padding:0 24px 24px;box-sizing:border-box}
+.drawerActions{position:sticky;top:0;z-index:6;display:flex;justify-content:space-between;align-items:center;padding:12px 0;background:white;border-bottom:1px solid #edf1f5}
+.drawerActions button{padding:5px 10px;min-height:32px;font-size:13px}
+#close{margin-left:auto}
+#detail .personTitle{margin:16px 0 8px;align-items:center}
+#copy{font:inherit;color:inherit;border:0;background:none;min-width:0;overflow-wrap:anywhere;text-align:left;padding:0}
+#copy:hover{color:#00796d}
+#copyHint{font-size:12px;flex:none}
+.personTags{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}
+.personTags:empty{display:none}
+.personTags span{white-space:nowrap;margin:0!important;line-height:20px}
+#detail>.markCreator{min-height:32px;padding:5px 10px;margin:0 10px 8px 0;font-size:13px}
+#drawer .personRow{scroll-margin-top:66px}
+@media(max-width:480px){#drawer{padding:0 14px 16px}#detail .personTitle{font-size:18px}.personTitle .ava{height:44px;width:44px}}
+.official{padding:14px;background:#f4f6f8;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}.official summary{cursor:pointer;padding:8px 0}.official h4{margin:12px 0 7px}.official .two,.official .stats4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}.official .stats4{grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr))}.official section,.official .stats4>div{background:white;padding:10px;border-radius:7px}.official strong{display:block;font-size:17px;margin-top:5px}.official details{background:white;margin:6px 0;padding:2px 10px}</style>
+<header><span class="ball"></span><b>ANBIUX</b> 巴西站　/　达人合作 <small class="push" id="state">正在连接本机服务</small></header>
+<style>
+body{background:#f3f6f9;color:#173043}main{max-width:1580px;margin:auto}header{background:#102b40}h1{font-size:22px;letter-spacing:.5px}.box{border-color:#dee7ed;border-radius:14px;box-shadow:0 2px 5px #14364d04}.sync>div{width:min(352px,90vw);z-index:30;padding:10px}.sync button{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:8px 10px;text-align:left}.sync button small{pointer-events:none;font-size:12px;color:#007970}.sync button span{pointer-events:none}.sync button:disabled small{color:#75818a}.sync button:disabled{cursor:not-allowed}.sync summary{background:#007b72;color:white;font-weight:600}.sync button:hover{background:#ecf7f5}#taskBox:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:12px 16px;margin:12px 0;background:white;border:1px solid #daebe9;border-radius:12px}#meter{flex:1;min-width:100px;accent-color:#008679;height:10px}#stopSync{color:#a13d2f;border-color:#eec9c3}#cohort{padding:10px 18px}#cohort .strip{display:grid;grid-template-columns:104px repeat(4,minmax(0,1fr));gap:9px;margin:10px 0}#cohort .strip strong{font-size:14px}#cohort .strip button{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#f4f7fa;border-radius:10px;padding:12px;min-height:62px;font-variant-numeric:tabular-nums}#cohort .strip button:hover{border-color:#00877c;background:#eefaf7}#cohort>.strip button:first-of-type{background:#e8f6f2}#cohort .strip small{color:#486074;font-size:13px}#cohort .strip b{font-size:21px;line-height:1.25}#cohort #extraLists .strip{grid-template-columns:repeat(auto-fit,minmax(146px,1fr))}#extraLists{border-top:1px solid #edf1f4;padding-top:9px}#extraLists summary,.ranges summary{cursor:pointer;color:#486074;font-size:13px}.ranges[open]{width:100%}.subgroups{margin:10px 0}.shelfNote{background:#eef7f7;padding:12px 14px;border-radius:10px;margin:12px 0}button:focus-visible,summary:focus-visible{outline:2px solid #07867d;outline-offset:2px}
+@media(max-width:850px){#cohort .strip{grid-template-columns:repeat(4,minmax(0,1fr))}#cohort .strip strong{grid-column:1/-1}#cohort .strip button{padding:8px}}@media(max-width:560px){#cohort .strip{grid-template-columns:repeat(2,minmax(0,1fr))}#cohort{padding:6px 12px}.sync>div{position:fixed;top:120px;right:4vw}.sync.push{margin-left:0}}
+
+#detail .focusNums{display:flex;gap:15px;align-items:center;flex-wrap:wrap;font-size:13px;color:#52657b;margin:10px 0 16px}
+#detail .focusNums b{color:#152e46}#detail .focusNext{background:#edf8f6;border-radius:12px;padding:13px 16px;line-height:1.65;color:#163e41;font-size:14px}#detail .focusNext>b{color:#007b71}#detail .focusNext small{color:#526879}
+#detail>.fold,#detail>#talk,#detail .topVideos{border:0;border-bottom:1px solid #dce6ec;border-radius:0;padding:13px 0;margin:0}
+#detail summary{cursor:pointer}#detail .topVideos summary small{font-weight:400;margin-left:8px}
+.clipGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 2px}
+.clipGrid article{min-width:0;overflow-wrap:anywhere}.clipFrame{position:relative}
+.clipFrame video,.pendingClip{display:block;width:100%;aspect-ratio:9/14;border-radius:10px;background:#102238 center/cover no-repeat;object-fit:contain}
+.clipFrame b{position:absolute;top:6px;left:6px;background:#102238cc;color:white;border-radius:6px;padding:2px 7px;pointer-events:none}
+.pendingClip{display:grid;place-items:center}.pendingClip span{color:white;background:#102238dd;padding:4px 8px;border-radius:6px}
+.clipGrid strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13px;line-height:1.45;margin-top:8px}
+.clipData,.clipGrid details{font-size:12px;color:#50647c}.clipGrid details{border:0;background:none;padding:3px 0;margin:0}.clipGrid summary{font-weight:400}
+@media(max-width:480px){.clipGrid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.clipGrid article{flex:0 0 46%;scroll-snap-align:start}}
+
+#drawer .fold>summary{padding:10px 0;font-size:14px}
+#drawer .workflow{background:#eef8f6;padding:13px;border-radius:12px;margin:10px 0;line-height:1.65}
+.workflow select{max-width:100%;padding:5px;border:1px solid #c5dedb;border-radius:6px;background:white}
+.workflow p,.skuReview p{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
+.workflow summary,.skuReview summary{color:#006c64;cursor:pointer}
+#drawer .skuReview{padding:12px;border:1px solid #dce5ed;border-radius:10px;margin:9px 0;background:white}
+.skuSteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:5px;margin:10px 0}
+.skuSteps span{padding:6px;background:#eff7f5;color:#00685e;border-radius:5px;font-size:12px}
+.skuSteps .gap{background:#fff5e7;color:#874508}
+#drawer .metricReview{display:flex;justify-content:space-between;gap:6px;padding:6px;border-bottom:1px solid #eef1f5}
+#drawer .fold .official{background:white;border:0;padding:0}
+#drawer .shelfLine{padding:10px;background:#f3f7fa;border-radius:8px;margin:6px 0}
+
+#cohort .strip{display:grid;grid-template-columns:100px repeat(auto-fit,minmax(110px,1fr));gap:7px;align-items:center}
+#cohort .strip button{min-width:0;width:100%;min-height:50px;padding:9px}
+#drawer .official .stats4{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:5px;margin:7px 0}
+#drawer .stats4>div{padding:7px;background:#f3f7fa;font-size:11px;min-height:0;border:0;border-radius:6px}
+#drawer .stats4 strong{display:block;font-size:14px;margin:2px 0 0}
+#drawer .official h4{margin:10px 0 3px}
+#drawer .workflow .row{justify-content:space-between;margin-bottom:5px}
+#drawer .workflow b{font-size:16px;color:#006b60}
+#drawer .workflow span{color:#466078}
+#drawer .fold>summary{padding:6px 0}
+@media(max-width:850px){#cohort .strip{grid-template-columns:repeat(3,1fr)}#cohort .strip strong{grid-column:1/-1}}
+#detail .personTitle{display:flex;flex-wrap:wrap;gap:8px;font-size:21px;font-weight:700}
+.personName{min-width:0;max-width:100%}#detail .personName #copy{font:inherit;overflow-wrap:anywhere}
+.profileUrls{display:flex;gap:10px;font-size:12px;font-weight:400;margin-top:2px}
+.personTitle .personTags{flex:1 1 180px;justify-content:flex-end;align-items:center;margin:0;font-size:12px;font-weight:400}
+#detail .personTags .markCreator{padding:1px 6px;min-height:23px;font-size:11px;line-height:18px;border-radius:6px}
+@media(max-width:540px){.personTitle .personTags{justify-content:flex-start;flex-basis:100%}}
+</style><main><div class="row"><h1>达人工作台</h1><a hidden id="draftReviewLink" href="/draft-review" target="_blank" rel="noopener" style="font-weight:600;color:#007469">12/23 未回复核稿</a><a href="/offline#five-review" style="font-weight:600" onclick="if(location.pathname==='/offline'&&fiveList().length){event.preventDefault();show(fiveList()[0].n)}">六人复核</a><button hidden id="officialOpen">官方数据复核 · 核稿</button><button id="fopen">达人剧情闯关</button><span id="stamp" class="sub"></span><details class="push sync"><summary>同步数据</summary><div><a id="localView" style="display:block;padding:10px;color:#007469" href="/offline">仅看本地快照</a><button data-sync="messages">刷新消息</button><button data-sync="profiles" title="按待审核优先同步一位缺失或过期的官方详情">增量同步官方详情</button><button data-sync="threads">补齐聊天记录</button><button data-sync="samples">同步样品</button><button data-sync="content">同步视频与直播</button><button data-sync="sales">同步订单</button></div></details></div>
+<div id="taskBox" hidden role="status"><b id="taskTitle"></b><progress id="meter" aria-label="同步进度"></progress><button id="stopSync">停止同步</button></div><div id="notice"></div><div class="box" id="cohort"></div>
+<style>
+.rateTag{display:inline-block;vertical-align:middle;border-radius:5px;background:#ebf4f3;color:#166a61;padding:2px 6px;font:500 12px/18px system-ui;margin:3px 5px;white-space:nowrap}.rateTag.low{background:#fff0d9;color:#914712;border:1px solid #edcd94}
+#filtersCompact{gap:6px;align-items:center;margin:0 0 8px}#filtersCompact .pick>button,#filtersCompact #q,#filtersCompact .ranges>summary,#filtersCompact .ranges input,#filtersCompact #clearMetrics{box-sizing:border-box;font-size:12px;line-height:18px;height:31px;min-height:0;padding:5px 8px;border-radius:7px;white-space:nowrap}#filtersCompact .pick>button{width:112px;display:flex;align-items:center;justify-content:space-between;gap:2px;overflow:hidden;text-overflow:ellipsis}#filtersCompact .pick>button:after{float:none;flex:none}#filtersCompact #q{min-width:140px;max-width:230px;flex:1 1 155px}#filtersCompact .ranges{margin:0;padding:0;border:0}#filtersCompact .ranges>summary{border:1px solid #dee6ee;background:#f8fafc;display:list-item;width:max-content}#filtersCompact .ranges[open]>.row{padding:6px 0;font-size:12px}#filtersCompact .ranges input{width:86px!important}#filtersCompact .pick label{font-size:12px;padding:5px 7px}#filtersCompact #how{font-size:12px}#cohort .gapNote{display:block;color:#985614;font-weight:500;font-size:11px}
+@media(max-width:620px){#filtersCompact .pick{flex:1 1 42%}#filtersCompact .pick>button{width:100%}}
+</style><section class="box"><div class="row" id="filtersCompact"><details class="ranges"><summary>粉丝与均播区间</summary><div class="row" style="width:100%">粉丝 <input type="number" min="0" step="1" id="fanMin" style="width:105px" aria-label="粉丝下限" placeholder="不限下限"> – <input type="number" min="0" step="1" id="fanMax" style="width:105px" aria-label="粉丝上限" placeholder="不限上限">　近30天商品视频均播 <input type="number" min="0" step="1" id="avgMin" style="width:105px" aria-label="均播下限" placeholder="不限下限"> – <input type="number" min="0" step="1" id="avgMax" style="width:105px" aria-label="均播上限" placeholder="不限上限"><button id="clearMetrics">清空区间</button><small>含边界，填入条件后排除该项未知值</small></div></details><input id="q" placeholder="搜索达人、商品或订单号"><div class="pick" id="contact"></div><div class="pick" id="sample"></div><div class="pick" id="sale"></div><div class="pick" id="tags"></div><span id="how" class="push sub"></span></div>
+<div class="table"><table><thead><tr><th>达人</th><th data-sort="fans">粉丝</th><th data-sort="avg" title="仅采用官方达人详情的带货视频均播，缺失留空">商品视频均播</th><th data-sort="sales">本店销售额 ↓</th><th data-sort="units">销量</th><th>样品进度</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<details><summary>数据口径</summary><div id="sources"></div>本店销售额与销量按已结算和待确认的有效订单计算。头像、播放量以平台可见数据为准。沟通记录按 TK 显示的顺序和时间排列，历史仅限平台提供的范围。</details></main>
+<dialog id="officialBoard" style="width:min(1000px,96vw);max-height:90vh;overflow:auto"><div style="position:sticky;top:0;background:white;z-index:2;padding:12px"><div class="row"><b>逐人核稿</b><select id="reviewGroup"><option value="">全部</option><option>有草稿</option><option>建议通过</option><option>待审草稿</option><option>人工核查</option><option>低发布率</option><option>已问待回</option></select><input id="reviewQuery" placeholder="搜账号"><span id="reviewNum"></span><button class="push" onclick="this.closest('dialog').close()">关闭</button></div><small>仅供核稿 · 未发送。先确认商品及意愿，再发对应 Brief 并确认拍法，最后读取详情。发布率低于 30% 告知并标记，继续评估。展开查看逐款进度与中葡对照。</small></div><div id="reviewList"></div></dialog><dialog id="drawer"><div class="drawerActions"><button id="listBack" hidden>← 返回名单</button><button id="close">关闭 ×</button></div><div id="detail"></div></dialog>
+<style>
+.creatorEvidence{margin:12px 0;padding:12px;background:#f4faf9;border:1px solid #d8ebe6;border-radius:12px;overflow-wrap:anywhere}
+.creatorEvidence h3{margin:0 0 8px;color:#105752}.creatorEvidence article,.proofFacts{background:white;padding:11px;margin:8px 0;border-radius:8px}
+.creatorEvidence p{margin:6px 0}.creatorEvidence small{color:#536779}
+.proofNums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;text-align:center;font-size:11px;color:#5a7279;margin:9px 0}
+.proofNums strong{display:block;color:#123c43;font-size:clamp(11px,1.1vw,15px);font-variant-numeric:tabular-nums}
+#flow{width:min(1430px,97vw);height:93vh;max-width:97vw;max-height:95vh;padding:0;border:0;border-radius:18px;background:#f3f6f7;color:#163339;overflow:auto;margin:auto}
+#flow::backdrop{background:#0e2539a8}#flow .fhead{display:flex;align-items:center;gap:9px;padding:14px;background:#103940;color:#fff;position:sticky;top:0;z-index:3;flex-wrap:wrap}
+#flow button{border:1px solid #c9d9da;background:white;color:#234849;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:13px;line-height:1.45;height:auto;white-space:normal}
+#flow button:hover,#flow button.on{background:#087a71;color:white;border-color:#087a71}
+#flow button.next{border-color:#098c7e;box-shadow:inset 3px 0 #17af9d}
+#flow .fgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:12px;gap:10px}
+#flow .froot{text-align:center;margin:0 auto;position:relative;font-weight:700;color:#0a645f;padding-bottom:10px}
+#flow .froot:after{content:"";position:absolute;left:50%;height:10px;bottom:0;border-left:2px solid #6daaa5}
+#flow .fgrid{position:relative;padding-top:17px}
+#flow .fgrid:before{content:"";position:absolute;top:0;left:9%;right:9%;border-top:2px solid #6daaa5}
+#flow .fg:before{content:"";position:absolute;left:46%;top:-17px;height:15px;border-left:2px solid #6daaa5}
+#flow .fg{display:flex;flex-direction:column;gap:5px;position:relative;padding-left:9px;border-left:1px solid #afc5c7}
+#flow .fg button{text-align:left;position:relative;padding:5px;font-size:clamp(10px,1vw,14px)}
+#flow .fg button:before{content:"";height:1px;background:#afc5c7;position:absolute;left:-10px;width:9px;top:50%}
+#flow .fg b{font-size:13px;color:#106861}#flow .fbody{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 14px 14px}
+#flow .fbody section{background:white;border:1px solid #d7e4e4;border-radius:13px;padding:15px;min-width:0}
+#flow h2{font-size:18px;margin:0;color:#134e4a}#flow p{margin:7px 0;overflow-wrap:anywhere}#flow .pt{font-size:15px;background:#e5f5f0;padding:10px;border-radius:8px;color:#12534b}
+#flow .fpath{padding:8px 16px;font-size:12px;overflow:auto;white-space:nowrap;color:#40615d}
+#flow .fpath button{font-size:12px;padding:2px 7px}#flow .fbody button{margin:4px}
+#flow input{width:145px;padding:6px;border-radius:6px;border:none}
+@media(max-width:760px){#flow .fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}#flow .fbody{grid-template-columns:1fr}}
+</style>
+<style>#flow .quest{max-width:1090px;margin:auto;padding:22px;color:#173c42;line-height:1.6}
+#flow .quest h2{font-size:23px;letter-spacing:1px}
+#flow .quest small{font-size:13px;color:#526e76}
+#flow .cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:14px;margin-top:16px}
+#flow button.hero{border:0;box-shadow:0 3px 10px #15354612;overflow:hidden;padding:0;text-align:left;border-radius:16px;transition:transform .16s}
+#flow button.hero:hover{transform:translateY(-3px);background:#fff;color:#09685e;outline:2px solid #139382}
+#flow .hero div{padding:12px 16px;min-height:83px}
+#flow .hero b{font-size:16px;display:block;margin-bottom:5px}
+#flow .portrait{width:100%;height:142px;display:block}
+#flow .scene{display:grid;grid-template-columns:minmax(210px,33%) 1fr;gap:20px;background:white;border-radius:19px;overflow:hidden;box-shadow:0 8px 28px #10394110;margin:15px 0}
+#flow .scene .portrait{height:240px}
+#flow .scene aside{background:#193b48;color:white;position:static;width:auto;height:auto;padding:0;display:block}
+#flow .scene aside div{padding:18px}
+#flow .scene article{padding:20px 20px 20px 0}
+#flow .quest .pick{display:block;width:100%;text-align:left;padding:11px 15px;margin:9px 0;border-radius:11px;font-size:15px}
+#flow .quest .pick:first-of-type{border-color:#129788}
+#flow .pick span{display:block;font-size:13px;opacity:.85;margin-top:4px}
+#flow .quest .line{background:#edf5f6;padding:14px;border-radius:3px 15px 15px;margin:8px 0 18px;font-size:16px}
+#flow .quest .line p{font-size:14px;color:#42646c}
+#flow .quest .bar{display:inline-block;height:7px;background:#25b4a4;border-radius:8px;margin-right:12px}
+#flow .quest details{background:white;padding:13px;border-radius:10px;margin-top:12px}
+@media(max-width:680px){#flow .scene{display:block}#flow .scene .portrait{height:125px}#flow .scene article,#flow .quest{padding:12px}#flow .fhead{padding:7px;gap:4px}#flow .fhead b{display:none}}</style>
+<dialog id="flow"><div class="fhead"><b>BR　/　达人剧情闯关</b><button id="fgame">角色大厅</button><button id="fstats">来信统计</button><button id="fhome">全貌</button><button id="fplay">▶ 路径演示</button><input id="ffind" placeholder="搜索分支或话术"><button style="margin-left:auto" id="fexit">关闭</button></div><div id="fcontent"></div></dialog>
+<script>
+if(location.protocol==='file:')location.replace('http://127.0.0.1:17836/')
+const $=s=>document.getElementById(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),time=t=>t?new Date(t).toLocaleString('zh-CN',{hour12:false}):'未同步',link=(u,t)=>/^https:\/\/(www\.|vt\.|vm\.)?tiktok\.com\//.test(u)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">'+esc(t)+' ↗</a>':'',uniq=a=>[...new Set(a)],badge=(x,w)=>'<span class="tag '+(w?'warn':'')+'">'+esc(x)+'</span>',cnt=(p,k)=>uniq(p.orders.filter(o=>k==='valid'?o.valid:o.valid&&o.status==='已结算').map(o=>o.id)).length
+let d,active=''
+const stages=['待审核','待发货','已发货','处理中','已完成']
+let lists=[]
+function draftFor(t){
+ const live=t.items.some(v=>v.type==='直播'),ladder=/^(BXG|TG)/.test(t.sku||''),mac=/^MAC/.test(t.sku||'')
+ const shot=ladder?['mostrar quanto espaço a escada ocupa fechada e depois aberta, filmando do chão, sem subir','从地面拍梯子收起和展开后的占地，不用爬梯']:mac?['mostrar o Mac antes e depois da instalação e dar um close no encaixe','展示 Mac 安装前后对比，再特写贴合度']:['começar com o iPad na mão e cortar pra capa virando suporte','从手持 iPad 切换到保护壳变成支架']
+ let pair
+ if(t.state==='待发布')pair=['Oi! Como está indo a gravação? Já tem uma previsão pra postar? Se precisar de uma ideia, que tal '+shot[0]+'? Se já publicou, pode mandar o link?','你好！拍摄进度怎么样？预计什么时候发布？需要灵感的话，可以试试'+shot[1]+'。如果已发布，能发一下链接吗？']
+ if(t.state==='未出单')pair=live?['Obrigada pela live! Que pergunta apareceu mais? Que tal responder com uma demonstração curta e deixar o produto fixado enquanto mostra os detalhes?','谢谢开播！大家问得最多的是什么？下次可以用简短演示回答，讲解时置顶商品。']:['Obrigada pelo vídeo! Pra testar uma abertura diferente, que tal '+shot[0]+'? No final, dá pra mostrar onde encontrar o modelo na sacolinha.','谢谢你的视频！下一条可以换个开头，试试'+shot[1]+'。结尾可以引导观众在购物袋找到对应款式。']
+ if(t.state==='已出单')pair=['Que bom que já saíram pedidos! 💛 Qual detalhe chamou mais atenção? Vamos usar isso como gancho no próximo conteúdo?','太好了，已经出单！💛 哪个细节最吸引人？我们用它做下一条内容的开头怎么样？']
+ return pair?'<details><summary>跟进草稿 · 未发送</summary>'+esc(pair[0])+'<br>'+esc(pair[1])+(t.state==='已出单'?'<br><small>若主动提出追加且未申请，可补充</small><br>Se quiser testar outro modelo, pode pedir a amostra grátis pelo TikTok Shop. O pedido passa por análise.<br>若想试其他款，可在 TikTok Shop 申请免费样品，需审核。':'')+'</details>':''
+}
+function trackingCard(p){
+ if(!p.tracking?.length)return ''
+ const clips=new Map()
+ for(const t of p.tracking)for(const v of t.items){
+ if(!clips.has(v.id))clips.set(v.id,{...v,skus:[]})
+ clips.get(v.id).skus.push(t.sku+' · 同款 '+v.same+' 单')
+ }
+ const actions=p.tracking.map(t=>'<div class="track"><b>'+esc(t.sku)+'</b>　'+badge(t.state==='待发布'?(p.workflow?.life==='已签收待发布'?'已签收待发布':'签收待核'):t.state)+' '+link(t.submitted||'','已交作品')+'</div>').join('')
+ const list=[...clips.values()].sort((a,b)=>b.valid-a.valid).map(v=>'<div class="example">'+(v.cover?'<img loading="lazy" src="'+esc(v.cover)+'" alt="封面">':'')+'<span><small>'+esc(v.type+' · '+v.date+(v.end?' – '+v.end:''))+'</small><strong>'+esc(v.title||v.type)+' '+link(v.url||'','原视频')+'</strong>'+esc('播放 '+(v.views??'—')+'　赞 '+(v.likes??'—')+(v.comments!=null?'　评论 '+v.comments:''))+'<br>'+esc('平台 '+(v.orders??'—')+' 单　有效 '+v.valid+' 单')+'<br><small>'+esc(v.skus.join(' / '))+'</small></span></div>').join('')
+ return '<details open><summary>样品视频与直播 · '+clips.size+'</summary>'+actions+(list?'<details open><summary>作品数据</summary>'+list+'</details>':'')+'</details>'
+}
+let noticeTimer,observed={},lastDiff='',waitingFor=''
+function toast(msg){
+ const el=$('notice')
+ clearTimeout(noticeTimer);el.textContent=msg
+ noticeTimer=setTimeout(()=>el.textContent='',5500)
+}
+function syncState(){
+ const labels={profiles:'达人详情',threads:'聊天记录',messages:'消息',samples:'样品',sales:'订单',content:'视频与直播'}
+ for(const [key,val] of Object.entries(d.sync||{})){
+ if(observed[key]!==val.at&&(observed[key]||waitingFor===key)&&!d.job&&(!waitingFor||waitingFor===key)){
+ if(val.stopped)toast(labels[key]+'已停止，保留已核实记录')
+ else if(!val.ok&&waitingFor===key)toast(labels[key]+'同步未完成，'+(val.reason||'保留已核实记录，下一次只补缺项'))
+ else if(waitingFor===key)toast(key==='messages'&&d.inbox?.partial?'已同步可见名单，仍差 '+d.inbox.missing+' 位待核':labels[key]+'已同步')
+ if(waitingFor===key)waitingFor=''
+ }
+ if(!d.job)observed[key]=val.at
+ }
+ const diff=JSON.stringify(d.inbox.samples||[])
+ if(lastDiff&&lastDiff!==diff&&d.inbox.samples?.length&&diff!==JSON.stringify(d.counts)&&!d.job)toast('样品数量有变化，可同步最新明细')
+ lastDiff=diff
+}
+function auditSummary(a){
+ if(!a?.items?.length)return ''
+ const groups=[...new Set(a.items.map(x=>x.group))]
+ return '<details id="inbox-review" '+(($('cohort').dataset.inboxOpen==='1'||firstOpen&&location.hash==='#inbox-review')?'open':'')+'><summary>未回复复核 · '+a.items.length+' 人　'+time(a.at)+'</summary><small>本批快照，实时状态见消息处理。点击账号查看对话。</small>'+
+ groups.map(g=>{const items=a.items.filter(x=>x.group===g);return '<p><b>'+esc(g==='人工'?'转人工审核':g)+' · '+items.length+'</b><br>'+items.map(t=>'<button data-n="'+esc(t.n)+'">'+esc(t.n)+'</button>').join(' ')+'</p>'}).join('')+
+ (a.extra?'<small>另有新增来信</small> <button data-n="'+esc(a.extra.n)+'">'+esc(a.extra.n)+'</button>':'')+'</details>'
+}
+function choiceCard(p){
+ const q=p.question
+ if(!q)return ''
+ return '<section class="caseChoice" data-id="'+esc(q.id)+'"><b>人工审核</b>　'+esc(q.question)+'<p>'+esc(q.summary)+'</p>'+
+ q.options.map((s,i)=>'<button data-answer="'+i+'" aria-pressed="'+(i===q.choice)+'" '+(window.SNAPSHOT?'disabled':'')+'>'+String.fromCharCode(65+i)+'　'+esc(s)+'</button>').join('')+
+ '<small role="status">'+(q.choice!=null?'已登记 '+String.fromCharCode(65+q.choice)+' · 可改选':'请选择处理方向')+' · 只记意见，不发送、不审批</small></section>'
+}
+function conflictLabel(p){
+ const text=p.reviewReason||''
+ if(p.draftOnly)return '仅出稿'
+ if(!p.workflow?.conflict)return ''
+ if(/危险演示/.test(text))return '危险演示'
+ if(/支撑|说明书/.test(text))return '梯具支撑要求待核'
+ if(/换灯泡/.test(text))return '换灯拍法待核'
+ if(/地面拍摄|安全拍法|安全核对/.test(text))return '地面拍摄待确认'
+ if(/多账号|归属/.test(text))return '多账号归属待核'
+ if(/授权码|投放授权/.test(text))return '投放授权未确认'
+ if(/口述|申请|款式|型号/.test(text)&&/冲突|不符|矛盾/.test(text)){
+ const sizes=text.match(/\d+(?:\.\d+)?\s*米/g)||[]
+ return sizes.length===2?'口述 '+sizes[0]+' / 申请 '+sizes[1]:'申请款式不符'
+ }
+ if(/身份不明/.test(text))return '账号身份待核'
+ if(/资料矛盾/.test(text))return '资料不一致'
+ if(/暂停|暂缓/.test(text))return '人工暂停'
+ return text&&text!=='规则冲突'?text.slice(0,20):'冲突原因待补'
+}
+function reviewList(label='规则冲突'){
+ const card=[...document.querySelectorAll('[data-list]')].find(b=>lists[b.dataset.list]?.[0]===label)
+ if(card)card.click()
+}
+function batchUsage(usage){
+ if(!usage?.rows?.length)return ''
+ const cell=v=>'<td style="padding:3px 5px;text-align:right">'+fmt(v)+'</td>'
+ const tr=r=>'<tr><td>'+esc(r.label)+'</td>'+[r.input,r.cached,r.output,r.total].map(cell).join('')+'</tr>'
+ return '<details><summary>本批主会话 · '+fmt(usage.sum.total)+' Token · 分环节查看</summary>'+
+ '<small>'+esc(usage.note)+'</small><div style="overflow:auto"><table style="width:100%;white-space:nowrap;font-size:12px"><thead><tr><th>环节</th><th>未缓存输入</th><th>缓存输入</th><th>输出</th><th>合计</th></tr></thead><tbody>'+usage.rows.map(tr).join('')+tr(usage.sum)+'</tbody></table></div></details>'
+}
+function receiptSummary(batch){
+ if(!batch)return ''
+ const open=$('cohort').dataset.receiptOpen==='1'||(firstOpen&&location.hash==='#batch-followup')
+ const buttons=names=>names.map(n=>'<button data-n="'+esc(n)+'">'+esc(n)+'</button>').join(' ')
+ const group=(title,names)=>'<div style="margin-top:10px"><b>'+esc(title)+' · '+names.length+'</b><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">'+buttons(names)+'</div></div>'
+ const detail=(batch.groups||[]).filter(g=>g.names?.length).map(g=>group(g.title,g.names)).join('')
+ const title=esc(batch.label)+' · 已核回执 '+batch.names.length+' / '+batch.total+' 人'
+ return '<details id="batch-followup" '+(open?'open':'')+'><summary>'+title+'</summary>'+
+ (batch.note?'<small>'+esc(batch.note)+'</small>':'')+batchUsage(batch.usage)+detail+
+ (detail?group('发送已确认',batch.names):buttons(batch.names))+'</details>'
+}
+// A long-running server may still infer a block from a scene that was reviewed
+// before the verified follow-up. This projection never grants eligibility.
+function reviewedWaiting(p){
+ if(!p.workflow?.conflict||p.workflow.life||p.workflow.eligible||p.reviewHold||p.draftOnly||p.draftReview||p.tracks?.length!==1||!p.thread?.full)return false
+ const t=p.tracks[0],x=t.audit?.sceneReview,last=p.thread.rows.findLast(r=>r.side!=='system')
+ if(!x?.receipt||x.n!==p.n||x.id!==t.id||t.stage!=='待审核'||x.at!==p.thread.at||x.reason!==(p.reviewReason||undefined))return false
+ if(!t.inferred?.includes('暂停或冲突')||t.proof?.暂停或冲突?.[1]!==x.turn||p.thread.rows[x.turn]?.side!=='in'||last?.side!=='out'||last.body!==x.reply)return false
+ if(t.values.意愿===false||t.deferred||p.approval?.decision||['D','H'].includes(p.advice?.decision)||/冲突|不明|矛盾|暂停|拒绝/.test(p.reviewReason||''))return false
+ p.workflow={...p.workflow,stage:'等待回复',type:'等待答复',conflict:false,waiting:true}
+ t.checks['无冲突或暂停']=true
+ t.progress=t.progress?.filter(k=>k!=='无冲突或暂停')
+ delete t.values.暂停或冲突
+ return true
+}
+function reconcileEvidence(data){
+ const report=data.report
+ if(!report?.platform?.complete)return
+ const settled=new Set()
+ for(const p of data.people){
+ if(!report.unanswered?.includes(p.n)&&!report.receiptPending?.includes(p.n)&&!report.platform.rows?.includes(p.n)&&reviewedWaiting(p))settled.add(p.n)
+ const x=p.profile?.replyAudit
+ if(!x||x.handle!==p.n||!x.receipt||p.draftReview||report.unanswered?.includes(p.n)||report.receiptPending?.includes(p.n)||report.platform.rows?.includes(p.n))continue
+ if(!x.reason||p.reviewReason!==x.reason||x.samples!==JSON.stringify(p.samples.map(t=>[t.pid,t.stage]).sort()))continue
+ const last=p.thread?.rows?.findLast(t=>t.side!=='system')
+ if(!last||(!last.body?.endsWith(x.reply)&&!(last.body===x.previous&&last.side===x.side&&p.thread.at===x.before)))continue
+ if(last.side!=='out'&&Date.parse(p.thread.at)>=Date.parse(x.at))continue
+ if(x.links!==JSON.stringify((p.works||[]).map(w=>[w.url,w.videoId,w.checkedAt])))continue
+ if(last.side!=='out'||!last.body.endsWith(x.reply))p.thread.rows.push({side:'out',body:x.reply,zh:x.zh,time:time(x.at)})
+ p.communication='等待达人回复';p.reviewReason='';p.question=null;p.next=x.next;settled.add(p.n)
+ }
+ report.reviews=report.reviews.filter(n=>!settled.has(n))
+}
+let pollSync=0,watchId=''
+function syncBox(){
+ if(!d?.syncCounts)return
+ $('draftReviewLink').hidden=true
+ const counts=d.syncCounts
+ document.querySelectorAll('[data-sync]').forEach(b=>{
+  const type=b.dataset.sync
+  if(!b.dataset.label)b.dataset.label=b.textContent
+  b.innerHTML='<span>'+esc(b.dataset.label)+'</span><small>'+esc(counts[type])+'</small>'
+  b.disabled=location.pathname==='/offline'||!!d.job||type==='profiles'&&counts.paused
+  b.title=b.disabled?'当前任务结束后可同步':''
+  if(type==='messages'&&d.job)b.innerHTML+='<small style="width:100%;text-align:left;color:#77501a">'+(d.job==='samples'?'样品同步中':'店铺窗口占用中')+' · 结束后自动解锁</small>'
+  const info=d.sync?.[type]
+  if(!d.job&&info?.ok===false&&info.reason&&!(type==='profiles'&&counts.paused))b.innerHTML+='<small style="width:100%;text-align:left;color:#946023">'+esc(info.reason)+'</small>'
+  if(type==='messages')b.innerHTML+='<small style="width:100%;text-align:left;color:#6c7b91">'+(d.inbox?.partial?'已采集 '+(d.report?.platform?.rows?.length??'—')+' 位 · 差 '+d.inbox.missing+' 位待核 · 最近完整 '+esc(time(d.inbox.lastComplete)):'完整名单更新于 '+esc(time(d.inbox?.at)))+'</small>'
+  if(type==='profiles'&&counts.paused)b.title='已按要求暂停，不启动采集'
+ })
+ const t=d.syncTask
+ if(t?.id&&!t.ended)watchTask(t)
+}
+function watchTask(t){
+ if(!t?.id)return
+ if(watchId===t.id&&pollSync)return
+ watchId=t.id;clearInterval(pollSync)
+ let busy=false
+ const display=x=>{
+ if(watchId!==x.id)return
+ const names={messages:'消息',profiles:'官方详情',threads:'会话',samples:'样品',content:'视频与直播',sales:'订单'}
+ const box=$('taskBox'),bar=$('meter'),stop=$('stopSync')
+ box.hidden=false;stop.disabled=x.stopping;stop.hidden=!!x.ended
+ if(x.ended||x.total>0){bar.max=x.total||1;bar.value=x.ended&&x.ok&&!x.label.includes('位待核')?bar.max:Math.min(x.done,bar.max)}else bar.removeAttribute('value')
+ $('taskTitle').textContent=names[x.type]+'同步 · '+(x.ended?(x.stopped?'已停止':x.ok?(x.label.includes('位待核')?x.label:'已完成'):'未完成，请查看提示'):x.stopping?'正在停止，等待当前读取结束':x.label+(x.total?'　'+x.done+' / '+x.total+(['samples','content'].includes(x.type)?' 阶段':''):''))
+ stop.onclick=async()=>{stop.disabled=true;if(!await post('sync-stop',{id:x.id})){toast('任务已结束或已变化');stop.disabled=false}}
+ }
+ display(t)
+ pollSync=setInterval(async()=>{
+ if(busy)return;busy=true
+ try{
+ const x=await (await fetch('/sync-state',{cache:'no-store'})).json()
+ if(x.id!==t.id||x.ended){clearInterval(pollSync);pollSync=0;display(x);if(x.id!==t.id)$('taskBox').hidden=true;setTimeout(()=>{if(watchId===t.id)$('taskBox').hidden=true},5000);refresh()}
+ else display(x)
+ }catch{$('taskTitle').textContent='连接中断，正在重试'}finally{busy=false}
+ },800)
+}
+function rateTag(p){
+ const rate=p.creatorDetail?.cooperation?.预计发布率
+ return '<span class="rateTag '+(parseFloat(rate)<30?'low':'')+'">预计发布率 '+esc(Number.isFinite(parseFloat(rate))?rate:'待核')+'</span>'
+}
+function shelfText(p){
+ const a=p.showcase
+ return a?a.status+(a.count?' · '+a.count+' 条记录'+(a.at?' · 最近 '+a.at:''):''):'暂无添加证据'
+}
+function subgroups(label,arr){
+ if(label!=='跟进中')return ''
+ const group=n=>d.people.find(p=>p.n===n)?.auditGroup
+ return '<div class="row subgroups"><select id="reasonFilter"><option value="">全部跟进原因</option>'+groupsForReview.slice(1).map(k=>[k,arr.filter(n=>group(n)===k).length]).filter(x=>x[1]).map(([k,v])=>'<option value="'+k+'">'+k+' · '+v+'</option>').join('')+'</select><button id="oldSheet">中葡核稿</button></div>'
+}
+
+function hydratePending(view){
+ const index=view.sampleLive?.pendingIndex
+ if(!index||index.at!==view.pendingAt)return
+ const groups=new Map(index.groups)
+ for(const p of view.people){
+  const list=groups.get(p.n),rows=(p.samples||[]).filter(s=>s.stage==='待审核')
+  if(!list||list.length!==rows.length||rows.every(s=>s.application))continue
+  if(!list.every(([id,pid],i)=>index.products[pid]&&(!rows[i].application||rows[i].application===id)))continue
+  list.forEach(([application,pid,skuId],i)=>Object.assign(rows[i],{title:index.products[pid],application,pid,skuId}))
+ }
+}
+function render(){
+ hydratePending(d)
+ reconcileEvidence(d)
+ d.people=d.people.map(p=>({...p,orders:p.orders.filter(o=>o.status!=="不符合条件")}))
+ const pp=d.people,ss=pp.flatMap(p=>p.samples),oo=pp.flatMap(p=>p.orders)
+ const rep=d.report||{},num=n=>'<b class="summaryNum">'+esc(n??'—')+'</b>'
+ const pending=pp.filter(p=>p.stages.includes('待审核')).sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||Number(!!b.priorityEvidence)-Number(!!a.priorityEvidence)),names=xs=>xs.map(p=>p.n)
+ const decision=p=>p.advice?.decision||(p.approval?.platform==='待审核'?p.approval.decision:null)
+ const channel=[['已回复',rep.replied],['无需回复',rep.noReply],['未回复',[...(rep.unanswered||[])].sort((a,b)=>Number(!!pp.find(p=>p.n===b)?.fastFollow)-Number(!!pp.find(p=>p.n===a)?.fastFollow))],['人工审核',rep.reviews||[]]]
+ const liveRow=d.sampleLive?.counts?.find(x=>/^待审核\s*\d+$/.test(x))
+ const qty=pending.reduce((t,p)=>t+p.samples.filter(s=>s.stage==='待审核').length,0)
+ const liveQty=liveRow?Number(liveRow.match(/\d+/)[0]):qty
+ const apps=[['待审核',names(pending)],['新增审核',rep.newNames],['建议通过',names(pending.filter(p=>decision(p)==='A').sort((a,b)=>Number(!!b.advice?.shopPriority)-Number(!!a.advice?.shopPriority)||Math.max(0,...(b.tracks||[]).map(t=>t.points.lo))-Math.max(0,...(a.tracks||[]).map(t=>t.points.lo))))],['跟进中',names(pending.filter(p=>!['A','D'].includes(decision(p))))]]
+ const checked=pp.filter(p=>p.tracks?.some(t=>t.audit))
+ if(checked.length)apps.push(['逐款复核',names(checked)])
+ const stalled=pp.filter(p=>p.tracks?.some(t=>t.stale))
+ apps.push(['48h 人工跟进',names(stalled)])
+ const gaps=pending.filter(applicationGap);if(gaps.length)apps.push(["申请后待复核",names(gaps)])
+ lists=[]
+ function cards(arr){return arr.map(([k,a])=>{
+ const count=k==='未回复'?(rep.platform?.count??a?.length):a?.length;const id=lists.push([k,a||[],count])-1
+ if(k==='未回复'&&d.inbox.partial)return '<button data-list="'+id+'"><small>未回复<span class="gapNote">已读 '+a.length+' · 差 '+d.inbox.missing+' 待核</span></small>'+num(count)+'</button>'
+ if(k==='待审核')return '<button data-list="'+id+'"><small>待审核 · '+a.length+' 人'+(qty!==liveQty?'（明细待更新）':'')+'</small>'+num(liveQty)+' 份</button>'
+ return '<button data-list="'+id+'"><small>'+k+'</small>'+num(count)+'</button>'
+ }).join('')}
+
+
+
+
+ const tracked=pp.filter(p=>p.tracking?.length),matching=fn=>names(tracked.filter(p=>p.tracking.some(fn)))
+ const sections=[['未发布',matching(t=>!t.published&&t.state!=='待核实')],['已发布',matching(t=>t.published)],['已发布未出单',matching(t=>t.state==='未出单')],['已出单',matching(t=>t.state==='已出单')]]
+ const deliveryList=key=>names(pp.filter(p=>p.sampleFollow?.[key]).sort((a,b)=>Number(!!b.fastFollow)-Number(!!a.fastFollow)))
+ for(const [key,label] of [['due','签收待跟进'],['verify','核实签收']]){
+  const list=deliveryList(key)
+  if(list.length)sections.push([label,list])
+ }
+ const uncertain=matching(t=>['待核实','订单待核','已交链接待核'].includes(t.state))
+ if(uncertain.length)sections.push(['待核实',uncertain])
+ const group=(label,test)=>[label,names(pp.filter(p=>test(p.workflow||{},p)))]
+ const msg=[channel[2],group('规则冲突',(w,p)=>w.conflict&&!p.draftOnly),group('仅出稿',(w,p)=>p.draftOnly),channel[0]]
+ const flow=[apps[0],group('等待回复',w=>w.waiting),group('建议通过',w=>w.eligible),group('暂不推荐',w=>w.declined),['即将到期',names(pending.filter(p=>p.urgent))]]
+ const results=['已批准待发货','运输中','已签收待发布','已发布','已出单'].map(k=>group(k==='运输中'?'运输中及待核签收':k,(w,p)=>w.life===k||k==='已发布'&&p.tracking?.some(t=>t.published)||k==='已出单'&&p.tracking?.some(t=>t.state==='已出单')))
+ const strip=(title,items)=>'<div class="strip"><strong>'+title+'</strong>'+cards(items)+'</div>'
+ $('cohort').innerHTML=strip('消息处理',msg)+strip('样品合作',flow)+strip('寄样与履约',results)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ syncState()
+ if(location.pathname==='/offline'){$('localView').href='/';$('localView').textContent='返回在线同步'}
+ $('state').textContent=location.pathname==='/offline'?'本地快照 · 不采集新数据':d.job?'本机服务 · '+({content:'同步视频与直播',profiles:'同步达人详情',threads:'逐人补齐聊天记录',messages:'读取消息',sales:'读取订单',samples:'读取样品',busy:'店铺窗口正由本地任务使用',thread:'同步沟通记录'}[d.job])+(d.progress?' · '+d.progress:''):'本机服务已连接 · 只读同步'
+ syncBox()
+ $('stamp').textContent='待审快照 '+time(d.pendingAt||d.at)
+ $('sources').textContent='CSV '+d.csv+' 条 · 面板显示 '+oo.length+' 条 · 联盟订单同步 '+time(d.finance)
+ rows()
+}
+let order='sales',dir=-1
+const vip=p=>(p.tags||[]).filter(t=>!(t==='长期合作'&&p.tags.includes('长期合作意向'))&&!t.includes('·')&&!/^(碳钢|不锈钢)\d/.test(t)).map(t=>'<span style="display:inline-block;margin:2px;padding:2px 6px;border-radius:6px;font-size:12px;color:#08665f;background:#def5ef">'+esc(t)+'</span>').join('')+priorityBadge(p)
+const priorityBadge=p=>p.priority?'<span class="vip">★ 重点 · 长期合作</span>':''
+const avatar=p=>p.avatar?'<img loading="lazy" class="ava" src="'+esc(p.avatar)+'" alt="">':'<span class="ava">'+esc(p.n.slice(0,2).toUpperCase())+'</span>'
+const number=v=>v==null||v===''||v==='-'?null:Number(String(v).replace(/[,万\s]/g,''))*(String(v).includes('万')?10000:1)
+const fmt=x=>number(x)==null||!Number.isFinite(number(x))?'—':number(x).toLocaleString('zh-CN')
+const money=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const progress=p=>p.samples.length?uniq(p.samples.map(x=>x.stage==='待审核'&&(p.advice?.decision||p.approval?.decision)==='C'?'暂缓':x.stage)):['跟进中']
+const reasons={'客户未付款':'等待买家付款，后续按平台状态更新','待确认':'订单处理中，佣金尚未结算','已结算':'该笔订单佣金已结算'}
+const groups=[
+ ['tags','标签',[],p=>p.tags||[]],
+ ['contact','联系情况',['等待达人回复','待回复','联系不上'],p=>[p.communication||p.contact]],
+ ['sample','样品进度',['待审核','暂缓',...stages.slice(1),'跟进中'],progress],
+ ['sale','出单情况',['有出单','未出单'],p=>[p.valid?'有出单':'未出单']]]
+const filters=groups.map(([id,title,options,get])=>{
+ const box=$(id),selected=new Set()
+ box.innerHTML='<button aria-expanded="false"></button><div hidden>'+['全部',...options].map(x=>'<label><input type="checkbox" value="'+x+'">'+x+'<small></small></label>').join('')+'</div>'
+ const [button,list]=box.children
+ function toggle(on){list.hidden=!on;button.setAttribute('aria-expanded',String(on))}
+ button.onclick=()=>toggle(list.hidden)
+ document.addEventListener('click',e=>{if(!box.contains(e.target))toggle(false)})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)})
+ list.onchange=e=>{let x=e.target.value;if(x==='全部')selected.clear();else if(e.target.checked)selected.add(x);else selected.delete(x);rows()}
+ return {match:p=>!selected.size||get(p).some(x=>selected.has(x)),update(pool){
+ if(id==='tags'){
+ const values=uniq([...["即将过期","数据待核","待补 Brief","账号受限","延期发布","不露脸创作","付费合作","特殊成交案例"],...d.people.flatMap(p=>p.tags||[]),...selected]).sort()
+ if(list.dataset.keys!==JSON.stringify(values)){
+ list.dataset.keys=JSON.stringify(values)
+ list.innerHTML=['全部',...values].map(t=>'<label><input type="checkbox" value="'+esc(t)+'">'+esc(t)+'<small></small></label>').join('')
+ }
+ }
+ button.textContent=selected.size===1?[...selected][0]:title+' · '+(selected.size||'全部')
+ button.title=title+' '+[...selected].join('、')
+ for(const el of list.querySelectorAll('input')){
+ let all=el.value==='全部'
+ el.checked=all?!selected.size:selected.has(el.value)
+ el.nextElementSibling.textContent=all?pool.length:pool.filter(p=>get(p).includes(el.value)).length
+ }
+ }}
+})
+function metricRange(p,r){
+ return ['fans','avg'].every((k,i)=>{
+ const [lo,hi]=r.slice(i*2,i*2+2)
+ if(lo===''&&hi==='')return true
+ const v=number(p[k])
+ return v!=null&&Number.isFinite(v)&&(lo===''||v>=Number(lo))&&(hi===''||v<=Number(hi))
+ })
+}
+const limits=['fanMin','fanMax','avgMin','avgMax'].map($)
+for(const el of limits)el.oninput=rows
+$('clearMetrics').onclick=()=>{limits.forEach(el=>el.value='');rows()}
+function rows(){if(!d?.people)return;let q=$('q').value.toLowerCase().trim()
+ const range=limits.map(el=>el.value)
+ const base=d.people.filter(p=>metricRange(p,range)).filter(p=>!q||[p.n,p.creative?.stage,...(p.tags||[]),...p.orders.map(x=>[x.id,x.pid,x.sku,x.title].join(' ')),...p.samples.map(x=>[x.pid,x.sku,x.title].join(' '))].join(' ').toLowerCase().includes(q))
+ filters.forEach(f=>f.update(base.filter(p=>filters.every(g=>g===f||g.match(p)))))
+ let a=base.filter(p=>filters.every(f=>f.match(p))).sort((a,b)=>{let x=number(a[order]),y=number(b[order]);return Number(!!b.urgent)-Number(!!a.urgent)||Number(!!b.priority)-Number(!!a.priority)||(x==null)-(y==null)||dir*(x-y)||a.n.localeCompare(b.n)})
+ $('how').textContent=a.length+' 人 / '+a.filter(p=>p.contact==='已联系').length+' 人已联系'
+ $('rows').innerHTML=a.map(p=>'<tr class="'+(p.priority?'priority':'')+'" data-n="'+esc(p.n)+'"><td><button>'+avatar(p)+'<span>'+esc(p.n)+vip(p)+(parseFloat(p.creatorDetail?.cooperation?.预计发布率)<30?rateTag(p):'')+'<small>'+esc(p.communication||p.contact)+'</small></span></button></td><td class="num">'+fmt(p.fans)+'</td><td class="num">'+fmt(p.avg)+'</td><td class="num"><b>'+money(p.sales)+'</b></td><td class="num">'+fmt(p.units)+'</td><td>'+progress(p).map(x=>badge(x,['暂缓','待审核'].includes(x))).join(' ')+'</td></tr>').join('')||'<tr><td colspan="6">没有符合条件的达人</td></tr>'
+}
+function product(o){return '<span class="product">'+(o.img?'<img src="'+esc(o.img)+'" alt="商品图">':'')+'<span>SKU　'+esc(o.sku||'待核')+'<br>ID　'+esc(o.pid||'待核')+(o.skuId?'<br>SKU ID　'+esc(o.skuId):'')+'</span>'+(o.cover&&o.url?'<a target="_blank" rel="noreferrer" href="'+esc(o.url)+'"><img src="'+esc(o.cover)+'" alt="视频封面"></a>':'')+'</span>'}
+function worksCard(p){
+ const r=p.profile?.caseReview,rows=[...(p.works||[]),...(r?.shots||[])]
+ if(!r&&!rows.length&&!p.salesShots?.length)return ''
+ const metric=(v,label)=>'<span><strong>'+esc(v==null?'—':typeof v==='number'?v.toLocaleString('zh-CN'):v)+'</strong>'+label+'</span>'
+ return '<section class="creatorEvidence"><h3>视频与带货战绩　'+(r?.priority?badge(r.priority):'')+'</h3>'+
+ (p.salesShots||[]).map(x=>'<details><summary>战绩截图 · '+esc(x.period)+'</summary>'+x.rows.map(([k,v,m])=>'<div class="metricReview"><span>'+esc(k)+'</span><b>'+esc(v)+' 件 · R$ '+esc(m)+'</b></div>').join('')+'<small>'+esc(x.more)+'</small></details>').join('')+
+
+ rows.map((x,i)=>'<article><b>'+String(i+1).padStart(2,'0')+'　'+esc(x.product||x.category||'品种待核')+'</b>　'+link(x.canonical||x.url,'作品直链')+' '+(x.original&&x.canonical&&x.original!==x.canonical?link(x.original,'原链接'):'')+'<div class="proofNums">'+metric(x.views,'播放')+metric(x.likes,'点赞')+metric(x.comments,'评论')+metric(x.saves,'收藏')+metric(x.shares,'分享')+'</div><small>'+esc(x.source||'待核')+' · '+(x.checkedAt?time(x.checkedAt):x.url?'待核查':time(r?.at))+(x.videoId?' · ID '+esc(x.videoId):'')+'</small></article>').join('')+
+ (rows.length?'<small>— 表示缺失。账号总成交、直播和单条视频分开统计。</small>':'')+
+ '</section>'
+}
+function topVideos(p){
+ const batch=p.topVideos,arr=(batch?.videos||[]).filter(v=>[1,2,3].includes(v.commerceRank))
+ if(!batch&&!p.topQueued)return ''
+ const local=location.protocol!=='file:'
+ const saved=arr.filter(x=>x.local).length
+ if(!arr.length)return '<details><summary>电商视频前三 · 待补</summary><small>暂未取得榜单</small></details>'
+ return '<details class="topVideos" open><summary>电商视频前三 <small>'+saved+' / '+arr.length+' 已保存</small></summary>'+'<div class="clipGrid">'+arr.map(v=>{
+  const src=local&&v.local==='/top-video/'+v.id?v.local:''
+  const image=v.cover?esc(v.cover):''
+  const media=src?'<video controls playsinline preload="none" aria-label="电商视频第'+v.commerceRank+'名" src="'+esc(src)+'"'+(image?' poster="'+image+'"':'')+'></video>':'<div class="pendingClip" '+(image?'style="background-image:url('+image+')"':'')+'><span>原片待补</span></div>'
+  const type=p.creatorDetail?.videos?.find(r=>r.id===v.id)?.productType||v.productType
+  const label=type&&type!=='待核'?type:String(v.title||'品种待核').split('#')[0].replace(/[\p{Extended_Pictographic}\uFE0F]+/gu,' ').trim()||'品种待核'
+  return '<article><div class="clipFrame">'+media+'<b>'+v.commerceRank+'</b></div><strong title="'+esc(v.title||'')+'">'+esc(label)+'</strong><div class="clipData">播放 '+fmt(v.plays??v.views)+' · 赞 '+fmt(v.likeCount??v.likes)+'</div><details><summary>详情</summary>'+esc(v.title||'')+'<br>'+esc(v.date||'')+(v.duration?' · '+Number(v.duration).toFixed(1)+' 秒':'')+'<br>'+link(v.url,'原视频')+'</details></article>'
+ }).join('')+'</div></details>'
+}
+function examples(p){
+ const videos=p.creatorDetail?.videos||[]
+ if(!videos.length)return ''
+ return '<details><summary>示例视频 · '+videos.length+'</summary>'+videos.map(v=>'<a class="example" target="_blank" rel="noopener noreferrer" href="'+esc(v.url)+'">'+(v.cover?'<img src="'+esc(v.cover)+'" alt="作品封面">':'')+'<span><small>'+esc(v.types.join(' · '))+'　'+esc(v.date)+'</small><strong>'+esc(v.title)+'</strong>播放 '+esc(v.views)+'　点赞 '+esc(v.likes)+'　↗</span></a>').join('')+'</details>'
+}
+function applicationGap(p){
+ const f=p.creative
+ if(!f||!p.samples?.some(s=>s.stage==='待审核')||!['核对型号','核对梯型','核对商品','补 Brief','补当款 Brief','交流拍法','补视频交流','索取梯子作品','索取同类作品'].includes(f.stage))return ''
+ const a=(p.thread?.rows||[]).filter(x=>['in','out'].includes(x.side))
+ if(a.at(-1)?.side!=='out')return ''
+ const k=a.findLastIndex(x=>x.side==='in')
+ if(k<0||!/(solicitei|pedi|fiz (?:o |a )?(?:pedido|solicita))[\s\S]{0,65}amostra|amostra.{0,40}(solicitei|pedi)|免费样品申请/i.test(a[k].body||''))return ''
+ const answer=a.slice(k+1).map(x=>x.body||'').join(' ')
+ if(!/obrigad|agrade|supervis|an[aá]lis|avali|revis/i.test(answer)||/[?？]|https?:|me (?:manda|envia|conta|confirma)|pode (?:mandar|enviar|confirmar)|a3404|ipad|gravar|film[ae]|roteiro|vendas/i.test(answer))return ''
+ return f.stage+' · '+(f.brief?'已有 Brief 记录，核款后避免重复':'核对当款 Brief 记录')+'。先核对上次提问，未获答不连催。'
+}
+function trackCard(p){
+ return (p.tracks||[]).map(t=>'<section class="skuReview"><b>'+esc(t.sku||'待确认商品')+'</b>'+(t.incompatible?' · 设备不适配':t.deferred?' · 优先履约已批款':t.recommended?' · 建议通过':t.stage!=='待审核'?' · '+esc(t.stage):'')+(t.stage==='待审核'&&!t.deferred&&!t.incompatible?'<div class="skuSteps">'+Object.entries(t.checks).map(([k,b])=>'<span class="'+(b?'':'gap')+'">'+(b?'✓ ':'○ ')+esc(k)+'</span>').join('')+'</div>':'')+'</section>').join('')||'<small>暂无申请</small>'
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-track]');if(!b)return
+ const n=active,t=d.people.find(p=>p.n===n).tracks[b.dataset.track],host=b.parentNode,values={}
+ for(const el of host.querySelectorAll('select'))if(el.selectedIndex)values[el.dataset.field]=el.selectedIndex===1
+ const a=[...host.querySelectorAll('input')].map(x=>x.value===''?null:Number(x.value))
+ if(a[0]!=null)values.units=a[0];if(a[1]!=null)values.gmv=a[1]
+ if(a[8]!=null)values.bestLikes=a[8]
+ values.videos=[a.slice(2,4),a.slice(4,6),a.slice(6,8)].filter(row=>row.some(x=>x!=null))
+ b.disabled=true
+ if(await post('product-track',{n,id:t.id,at:t.at,values})){await refresh();if(active===n)show(n)}
+ else{b.disabled=false;b.nextElementSibling.textContent='未保存，请检查数字和最新资料。'}
+})
+function reviewDetails(p){
+ return p.tracks.filter(t=>t.review).map(t=>{
+ const a=t.review,b=t.official
+ return '<section class="creatorEvidence"><h3>'+esc(t.sku)+' · '+esc(a.status)+'</h3><p>'+esc(a.why)+'</p><p>'+Object.entries(t.checks).map(([k,v])=>(v?'✓ ':'○ ')+esc(k)).join('　')+'</p>'+
+ (t.filled?.length?'<p>根据已沟通内容补齐　'+esc(t.filled.join('、'))+'</p>':'')+
+ '<small>官方实绩 / 门槛　'+esc(b.summary)+'<br>'+esc([b.risk?'发布率 '+b.rate+'% · '+(t.rateNotice||'标记后继续评估'):'',b.priority?'优先跟进':'',b.related?'官方同类视频 '+b.related+' 条，禁止重问':'',...t.routes].filter(Boolean).join(' · ')||'暂无达标路径')+'</small>'+
+ (a.pt?'<div style="background:#e4f6f2;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere"><b>巴葡草稿 · 未发送</b><br>'+esc(a.pt)+'</div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(a.zh)+'</p>':'')+'</section>'
+ }).join('')
+}
+function openReviewBoard(){
+ const box=$('officialBoard'),group=$('reviewGroup'),q=$('reviewQuery')
+ const list=d.people.filter(p=>p.officialReview).sort((a,b)=>Number(b.tracks.some(t=>t.recommended))-Number(a.tracks.some(t=>t.recommended))||Number(b.tracks.some(t=>t.review?.pt))-Number(a.tracks.some(t=>t.review?.pt))||a.n.localeCompare(b.n))
+ function paint(){
+ const selected=list.filter(p=>p.n.includes(q.value.trim().toLowerCase())&&(!group.value||p.officialReview.status===group.value||group.value==='有草稿'&&p.tracks.some(t=>t.review?.pt)||group.value==='低发布率'&&p.tracks.some(t=>t.official?.risk)))
+ $('reviewNum').textContent=selected.length+' / '+list.length+' 位'
+ $('reviewList').innerHTML=selected.map(p=>'<details style="padding:12px;border-bottom:1px solid #d9e6ea"><summary style="cursor:pointer"><b>@'+esc(p.n)+'</b>　'+esc(p.officialReview.status)+'　'+esc(p.officialReview.why)+(p.tracks.some(t=>t.review?.pt)?'　· 有稿':'')+'</summary>'+reviewDetails(p)+'</details>').join('')
+ }
+ group.onchange=q.oninput=paint;paint();if(!box.open)box.showModal()
+}
+$('officialOpen').onclick=openReviewBoard
+if(typeof window!=='undefined')window.addEventListener('hashchange',()=>{if(location.hash==='#official-review'&&d)openReviewBoard()})
+let autoReview=true
+function officialCard(p){
+ const r=p.creatorDetail
+ const sync=p.detail&&p.detailEligible&&!d.syncCounts?.paused?'<button data-detail-sync>同步官方详情</button>':''
+ if(r?.schema!==2)return '<p>'+sync+' '+(p.detail?'暂无完整离线快照':'暂无已核实的联盟详情链接')+'</p>'
+ const kv=o=>'<div class="stats4">'+Object.entries(o||{}).map(([k,v])=>'<div>'+esc(k)+'<strong>'+esc(v??'—')+'</strong></div>').join('')+'</div>'
+ const bars=(name,a)=>'<section><h4>'+name+'</h4>'+(a||[]).map(([k,v])=>'<div>'+esc(k)+'　'+esc(v)+'<div style="height:5px;margin:3px 0 7px;background:#edf2f4"><div style="height:100%;background:#009991;width:'+Math.min(100,parseFloat(v)||0)+'%"></div></div></div>').join('')+'</section>'
+ const metric=(o,k)=>kv(Object.fromEntries(Object.entries(o||{}).filter(([label])=>label.includes(k))))
+ const trend=Object.entries(r.trends).map(([k,series])=>{
+ const a=series.filter(row=>row[1]!=null&&Number.isFinite(+row[1]))
+ if(!a.length)return ''
+ const values=a.map(row=>+row[1]),lo=Math.min(...values),hi=Math.max(...values)
+ return '<details '+(k==='GMV'?'open':'')+'><summary>'+esc(k)+' · '+a.length+' 天</summary><svg style="width:100%;height:118px" viewBox="0 0 600 116" preserveAspectRatio="none"><polyline fill="none" stroke="#009991" stroke-width="2" points="'+values.map((v,i)=>[5+i*590/Math.max(1,a.length-1),108-100*(v-lo)/(hi-lo||1)].join(',')).join(' ')+'"/></svg><details><summary>每天明细</summary>'+a.map(([ts,v,fmt])=>'<span style="display:inline-block;margin:5px">'+new Date(ts).toLocaleDateString('zh-CN',{timeZone:'America/Sao_Paulo'})+'　'+esc(fmt??v)+'</span>').join('')+'</details></details>'
+ }).join('')
+ const f=r.profile
+ return '<section class="official"><b>'+esc([f.name,f.level,f.categories,f.rating?'评分 '+f.rating:''].filter(Boolean).join(' · '))+'</b>'+kv(Object.fromEntries(Object.entries({...r.sales,...r.cooperation}).filter(([k])=>!['GMV','客单价','成交件数','预计发布率'].includes(k))))+['视频','直播'].map(k=>'<h4>带货'+k+'</h4>'+(r.commerce?metric(r.commerce,k):'暂无带货数据')).join('')+'<details><summary>销售构成与粉丝画像</summary>'+bars('销售渠道 GMV',r.channels)+bars('商品类目 GMV',r.categories)+bars('性别',r.gender)+bars('年龄',r.age)+bars('前五地区',r.regions)+'</details><details><summary>趋势'+(r.trendPeriod?' · '+esc(r.trendPeriod):'')+'</summary>'+trend+'</details></section>'
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-detail-sync]');if(!b)return
+ const n=active;b.disabled=true;b.textContent='同步中…'
+ const ok=await post('detail-sync',{n})
+ if(ok){await refresh();if(n===active)show(n)}
+ else{b.textContent='窗口忙或详情未齐，点击重试';b.disabled=false}
+})
+function creatorStats(p){
+ const a=p.creatorDetail,approx=a?.amountMark|| (a&&/mil|mi|万/i.test(a.gmv)?'≈ ':'')
+
+ const row=(name,units,sales,avg)=>'<span>'+name+'</span><b>'+esc(units)+'</b><b>'+esc(sales)+'</b><b>'+esc(money(avg))+'</b>'
+ return '<section class="creatorStats"><div class="creatorGrid"><small>成交范围</small><small>销量</small><small>销售额</small><small>平均单价</small>'+row('本店',fmt(p.units),money(p.sales),p.unitPrice)+(a?row('达人',(a.unitsMark||'')+fmt(a.units),a.amountUpper!=null?esc(a.gmv):approx+money(a.amount),a.avg):p.gmv30&&p.gmv30!=='-'?row('达人近30天',fmt(p.units30),p.gmv30,p.unitPrice30):'')+'</div>'+(a?'<small>达人统计期　'+esc(a.period)+'</small>':'')+'</section>'
+}
+function reviewBox(p){
+ const r=p.draftReview||(p.creative?.draft&&{...p.creative.draft,topic:p.creative.stage+' · 发送前核对最新会话'})
+ if(!r)return ''
+ const rows=p.thread?.rows||[],lastOut=rows.findLastIndex(x=>x.side==='out')
+ const incoming=rows.slice(lastOut+1).filter(x=>x.side==='in'&&x.body)
+ return '<section class="reviewBox"><b>待审回复稿 · 未发送</b><div>'+esc(r.topic)+'</div><div><small>最近来信</small><br>'+ (incoming.length?incoming.map(x=>bodyText(x.body)+(x.zh?'<br>'+bodyText(x.zh):'')).join('<br>'):(rows.length?'没有新的文字来信，请复核下方记录':'记录待同步，暂勿按稿发送'))+'</div><div><small>拟回复 · 请核对是否按此发送</small><br>'+bodyText(r.pt)+'<br>'+bodyText(r.zh)+'</div></section>'
+}
+let listSource=null
+function fromList(source){
+ listSource=source
+ $('listBack').hidden=true
+}
+$('drawer').addEventListener('close',()=>{$('topHost')?.querySelectorAll('video').forEach(v=>v.pause());active='';fromList(null)})
+$('listBack').onclick=()=>{
+ const prev=listSource
+ if(!prev){$('drawer').close();return}
+ if(prev.sheet)reviewSheet()
+ else {
+  const btn=Array.from(document.querySelectorAll('[data-list]')).find(x=>lists[x.dataset.list]?.[0]===prev.label)
+  if(!btn){$('drawer').close();return}
+  btn.click()
+ }
+ const row=Array.from($('detail').querySelectorAll('[data-n]')).find(b=>b.dataset.n===prev.n)
+ row?.focus({preventScroll:true})
+ $('drawer').scrollTop=prev.scroll||0
+}
+
+function fiveList(){return d.people.filter(x=>x.fiveReview).sort((a,b)=>a.fiveReview.order-b.fiveReview.order)}
+function reviewFocus(p){
+ const w=p.workflow||{},t=(p.tracks||[]).find(t=>t.sku===w.sku)
+ const select=p.fiveReview?'<select aria-label="切换复核达人" onchange="show(this.value)">'+fiveList().map((x,i)=>'<option '+(p.n===x.n?'selected':'')+' value="'+esc(x.n)+'">'+(i+1)+' · '+esc(x.n)+'</option>').join('')+'</select>':''
+ const sku=w.type==='确认首选款'?p.tracks.filter(t=>t.stage==='待审核').map(t=>t.sku).join(' / '):w.sku
+ return '<section class="workflow" data-stale="1"><div class="row"><b>'+esc(conflictLabel(p)||w.stage||p.communication||'暂无合作')+'</b>'+select+'</div><div>'+esc(sku||'')+'　<span>下一步 · '+esc(p.draftOnly?'等候核稿':w.type||'待核')+'</span></div>'+(t?.recommended?'<small>'+esc(t.routes.join(' · '))+'</small>':'')+'</section>'
+}
+function show(n){const p=d.people.find(p=>p.n===n);if(!p)return;active=n;$('listBack').hidden=false;$('listBack').textContent=listSource?'← 返回'+(listSource.label||'创作跟进稿')+'名单':'← 返回达人列表'
+ $('detail').innerHTML='<div class="personTitle">'+avatar(p)+'<div class="personName"><button id="copy" title="点击复制账号">@'+esc(n)+'</button><small id="copyHint" role="status"></small><div class="profileUrls">'+link('https://www.tiktok.com/@'+n,'达人主页')+(p.detail?.startsWith('https://seller-br.tiktok.com/affiliate/creator/detail?')?'　<a href="'+esc(p.detail)+'" target="_blank" rel="noopener noreferrer">联盟资料 ↗</a>':'')+'</div></div><div class="personTags">'+vip(p)+'</div></div><div class="focusNums"><span>粉丝 <b>'+fmt(p.fans)+'</b></span><span title="官方带货视频均播，缺失时不使用普通视频或直播数据">带货均播 <b>'+fmt(p.avg)+'</b></span>'+rateTag(p)+'</div>' +reviewFocus(p)+'<div id="topHost">'+topVideos(p)+'</div>'+
+ '<details id="talk"><summary>沟通记录'+(p.thread?.rows?.length?' · '+p.thread.rows.length:'')+(p.inboxPreview?' · 未回复':'')+'</summary><div class="thread" id="thread"></div></details>'+
+ '<details class="fold"><summary>合作进度与审核</summary>'+trackCard(p)+'</details>'+
+ '<details class="fold"><summary>达人数据与橱窗</summary><div class="shelfLine">商品橱窗　'+esc(shelfText(p))+'</div>'+creatorStats(p)+'<details><summary>达人详情数据</summary>'+officialCard(p)+'</details><details><summary>视频&amp;销量</summary>'+link(p.profile.url||'','已交作品')+link(p.profile.referenceUrl||'','同类参考作品')+worksCard(p)+'</details></details>'+
+ '<details class="fold"><summary>本店履约</summary>'+trackingCard(p)+(p.topVideos||p.topQueued?'':examples(p))+'</details>'
+ $('topHost').dataset.at=p.topVideos?.at||''
+ $('topHost').addEventListener('toggle',e=>{if(e.target.classList.contains('topVideos')&&!e.target.open)e.target.querySelectorAll('video').forEach(v=>v.pause())},true)
+
+ $('drawer').showModal();$('drawer').scrollTop=0
+ if(!window.SNAPSHOT&&location.protocol!=='file:'){
+ const star=document.createElement('button')
+ star.textContent=p.priority?'★ 取消重点':'☆ 标为重点'
+ star.setAttribute('aria-pressed',String(!!p.priority))
+ star.className='markCreator';$('detail').querySelector('.personTags').prepend(star)
+ star.onclick=async()=>{star.disabled=true
+ if(await post('priority',{n,value:!p.priority})){await refresh();if(active===n)show(n)}
+ else{star.textContent='保存失败，重试';star.disabled=false}}
+ }
+
+ $('copy').onclick=async()=>{const h=$('copyHint');try{await navigator.clipboard.writeText(n);h.textContent='已复制'}catch{h.textContent='复制失败，请手动复制'}setTimeout(()=>h.textContent='',1600)}
+ $('talk').ontoggle=()=>{if($('talk').open&&!$('thread').children.length)drawThread(d.people.find(x=>x.n===n)||p)}
+}
+function bodyText(s){return String(s||'').split(/(https?:\/\/[^\s<>"']+)/g).map(u=>/^https?:\/\//.test(u)?'<a target="_blank" rel="noreferrer noopener" href="'+esc(u)+'">'+esc(u)+'</a>':esc(u)).join('')}
+let chatZh=false
+try{chatZh=localStorage.chatLang==='zh'}catch{}
+let localTranslator
+const translatedLines=new Map()
+async function translateNew(el,row,previous,current){
+ if(!globalThis.Translator)return false
+ const options={sourceLanguage:'pt',targetLanguage:'zh'}
+ if(await Translator.availability(options)==='unavailable')return false
+ localTranslator??=Translator.create(options)
+ const tr=await localTranslator
+ let parts=(row.zh||row.body).split(/(https?:\/\/[^\s<>"']+|\r?\n)/g)
+ for(let j=0;j<parts.length;j+=2){
+ const v=parts[j]
+ if(!/[A-Za-zÀ-ÿ]{2,}/.test(v)||/[一-龥]/.test(v)||/^(ID:|#|R\$)/.test(v))continue
+ const context=previous?.body?.replace(/https?:\S+/g,'').slice(-300)||''
+ const key=JSON.stringify([row.contextId,row.side,context,v])
+ if(!translatedLines.has(key)){
+ const zh=await tr.translate(v,{context})
+ if(!zh||!/[一-龥]/.test(zh))return false
+ translatedLines.set(key,zh)
+ }
+ let z=translatedLines.get(key)
+ if(/formato viral/i.test(v))z=z.replace(/病毒(?:式)?(?:格式|形式)/g,'爆款视频形式')
+ if(/quantas vendas/i.test(v))z=z.replace(/多少销售额/g,'多少单成交')
+ if(/fechar .{0,15}parceria/i.test(v))z=z.replace(/关闭(?:这家|这次|这个)?合伙企业/g,'敲定合作')
+ parts[j]=z
+ }
+ if(chatZh&&current()&&el.isConnected&&!row.imageMeaning)el.innerHTML=bodyText(parts.join(''))
+ return true
+}
+function drawThread(p){
+ if(active!==p.n||!$('thread'))return
+ $('thread').dataset.at=p.thread?.at||'';const t=p.thread,live=location.protocol!=='file:',meta=t?(t.full?'已同步至平台历史起点':'部分记录')+' · '+time(t.at)+' · '+t.rows.length+' 条':'尚未取得后台记录'
+ const control=live?'<button id="loadThread">同步 TK</button>':'<a href="http://127.0.0.1:17836/">打开实时版同步</a>'
+ $('thread').innerHTML='<div class="langBar"><button id="ptLang" title="葡萄牙语原文">葡语</button><button id="zhLang">中文</button><small id="langState"></small><small title="'+esc(meta)+'">'+(t?(t.full?'':'部分 · ')+t.rows.length+' 条':(p.threadWarning||'待同步'))+'</small>'+control+'</div>'+(!t?.rows?.length?'<small>暂无可核实的聊天记录，不能据此判断达人是否回复。</small>':'')+(t?.rows||[]).map((x,j)=>'<div class="'+x.side+'"><small>'+esc(({in:p.n,out:'店铺',system:'平台提醒'})[x.side])+' '+esc(x.time)+'</small><div class="bubble"><span data-msg="'+j+'">'+bodyText(x.body)+'</span>'+(x.pics||[]).map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noreferrer"><img loading="lazy" referrerpolicy="no-referrer" src="'+esc(u)+'" alt="图片 · 查看原图"></a>').join('')+'</div></div>').join('')
+ let generation=0
+ function language(zh){
+ const id=++generation
+ chatZh=zh
+ try{localStorage.chatLang=zh?'zh':'pt'}catch{}
+ $('zhLang').setAttribute('aria-pressed',String(zh));$('ptLang').setAttribute('aria-pressed',String(!zh))
+ let missing=0
+ const msgs=Array.from($('thread').querySelectorAll('[data-msg]'))
+ const anchor=msgs.find(el=>el.getBoundingClientRect().bottom>$('ptLang').getBoundingClientRect().bottom)
+ const top=anchor?.getBoundingClientRect().top
+ for(const el of msgs){
+ const row=t.rows[el.dataset.msg]
+ if(zh&&row.pendingZh){
+ missing++
+ translateNew(el,row,t.rows[Number(el.dataset.msg)-1],()=>id===generation).then(ok=>{if(ok&&id===generation&&el.isConnected)$('langState').textContent=--missing?missing+' 条含未译原文':''}).catch(()=>{})
+ }
+ el.innerHTML=bodyText(row.imageMeaning||(zh&&row.zh||row.body))
+ }
+ $('langState').textContent=zh&&missing?missing+' 条含未译原文':''
+ if(anchor)for(let el=anchor.parentElement;el;el=el.parentElement)if(el.scrollHeight>el.clientHeight&&/auto|scroll/.test(getComputedStyle(el).overflowY)){el.scrollTop+=anchor.getBoundingClientRect().top-top;break}
+ }
+ $('zhLang').onclick=()=>language(true);$('ptLang').onclick=()=>language(false);language(chatZh)
+ if(live)$('loadThread').onclick=async e=>{e.target.disabled=true;e.target.textContent='正在核对…';let ok=await post('thread',{n:p.n});if(active!==p.n)return;if(ok){await refresh();const person=d.people.find(x=>x.n===p.n);if(person&&active===p.n)drawThread(person)}else{e.target.disabled=false;e.target.textContent='窗口忙或未能读取，重试'}}
+}
+async function post(url,obj){if(location.pathname==='/offline'&&['thread','detail-sync','sync-stop','sync','messages','sales','content','samples','profiles','threads'].includes(url)){toast('请返回在线面板同步');return false}try{return (await fetch('/'+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)})).ok}catch{return false}}
+const groupsForReview=['推荐无待稿','创作校对','缺会话','暂缓核实','等待回复','待补交流']
+function reviewSheet(){
+ fromList({sheet:true})
+ if(!d?.people)return
+ const batch=d.people.filter(p=>p.draftReview?.topic?.startsWith('创作复核')).sort((x,y)=>Number(!!y.urgent)-Number(!!x.urgent)||x.n.localeCompare(y.n))
+ active=''
+ $('detail').innerHTML='<h2>创作跟进稿 · '+batch.length+' 人</h2><p>尚未发送 · 点击账号检查对话。发送前复核申请及新消息。</p>'+batch.map((p,i)=>{
+ const r=p.draftReview
+ return '<section class="reviewBox"><button data-n="'+esc(p.n)+'">'+(i+1)+'　@'+esc(p.n)+'</button><small>'+esc(p.urgent?' 即将过期':'')+'</small><p>'+esc(r.idea)+'</p><b>'+esc(r.topic)+'</b><p>'+bodyText(r.pt)+'</p><p>'+bodyText(r.zh)+'</p><small>'+esc(r.direction)+'</small></section>'
+ }).join('')
+ if(!$('drawer').open)$('drawer').showModal()
+ $('drawer').scrollTop=0
+}
+let firstOpen=true
+globalThis.addEventListener?.('hashchange',()=>{
+ if(location.hash==='#manual-review')reviewList()
+ if(location.hash==='#checked')reviewList('逐款复核')
+ if(location.hash==='#recommended')reviewList('建议通过')
+ if(location.hash==='#inbox-review')reviewList('未回复复核')
+ if(location.hash==='#creative-review')reviewSheet()
+ if(location.hash==='#batch-followup')reviewList('历史批次回执')
+})
+let refreshJob=null,needRefresh=false
+function refresh(){
+ if(refreshJob){needRefresh=true;return refreshJob}
+ refreshJob=(async()=>{try{do{needRefresh=false;await readPanel()}while(needRefresh)}finally{refreshJob=null}})()
+ return refreshJob
+}
+async function readPanel(){try{let r=await fetch(location.pathname==='/offline'?'/local-data':'/data');if(!r.ok)throw Error();d=await r.json();render();if(autoReview&&location.hash==='#official-review'){autoReview=false;openReviewBoard()}if($('awaitStats'))$('fstats').click();if(firstOpen&&location.hash==='#five-review'&&fiveList().length)show(fiveList()[0].n);if(firstOpen&&location.hash==='#checked')reviewList('逐款复核');if(firstOpen&&location.hash==='#recommended')reviewList('建议通过');if(firstOpen&&location.hash==='#manual-review')reviewList();if(firstOpen&&location.hash==='#creative-review')reviewSheet();if(firstOpen&&location.hash==='#inbox-review')reviewList('未回复复核');if(firstOpen&&location.hash==='#batch-followup')reviewList('历史批次回执');firstOpen=false;if($('drawer').open&&active){const p=d.people.find(x=>x.n===active);const focus=$('detail').querySelector('.workflow');if(focus&&p?.fiveReview?.stale&&!focus.dataset.stale){focus.outerHTML=reviewFocus(p);$('detail').querySelector('.workflow').dataset.stale='1'}const host=$('topHost');if(p&&host&&host.dataset.at!==(p.topVideos?.at||'')&&!host.querySelector('video[src]')?.currentTime&&!Array.from(host.querySelectorAll('video')).some(v=>!v.paused)){const folded=host.querySelector('details')?.open===false;host.innerHTML=topVideos(p);if(folded&&host.querySelector('details'))host.querySelector('details').open=false;host.dataset.at=p.topVideos?.at||''}if(p&&$('casePrompt')&&$('casePrompt').firstElementChild?.dataset.id!==p.question?.id)$('casePrompt').innerHTML=choiceCard(p);if($('talk')?.open&&p?.thread&&$('thread')?.dataset.at!==p.thread.at){drawThread(p);const box=$('detail').querySelector('.reviewBox');if(box)box.outerHTML=reviewBox(p)}}}catch{$('state').textContent='连接中断 · 请启动本机服务'}}
+$('drawer').addEventListener('click',e=>{if(e.target!==$('drawer'))return;let r=$('drawer').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('drawer').close()})
+document.onclick=async e=>{
+ const opt=e.target.closest('[data-answer]')
+ if(opt){
+ const box=opt.closest('.caseChoice'),n=active,id=box.dataset.id,choice=Number(opt.dataset.answer)
+ box.querySelectorAll('button').forEach(b=>b.disabled=true)
+ const ok=await post('review-choice',{n,id,choice})
+ if(ok&&n===active&&box.isConnected){
+ const person=d.people.find(p=>p.n===n)
+ if(person?.question?.id===id){person.question.choice=choice;$('casePrompt').innerHTML=choiceCard(person)}
+ }else if(!ok){box.querySelectorAll('button').forEach(b=>b.disabled=false);toast('会话已更新或保存失败，请重新核对')}
+ await refresh();return
+ }
+ const key=e.target.closest('[data-list]')?.dataset.list
+ if(key!=null){
+ const [label,arr,total]=lists[key];active='';fromList({label})
+ const msgList=['已回复','无需回复','未回复','人工审核','回执待核','历史批次回执','未回复复核'].includes(label);const tip=({橱窗已添加:'平台曾提示已添加，按账号去重。通知未指明商品时不关联具体款式，不能据此确认当前仍在架。',达人自述已添加:'仅达人自述，尚未找到平台通知。',暂无添加证据:'本地没有可靠添加记录，不等于没有添加。',回执待核:'只核对发送结果，不重发。',未发布:'在途先等签收，处理中未见作品再跟进。按达人去重。',已发布:'含达人已交链接。订单按作品 ID 关联待确认、已结算订单，排除全额退款。',待核实:'已有作品链接但平台尚未匹配，或需核对订单。',未回复:'TK 未回复列表，含平台通知。发送回执单独核对。',待审核:'按达人去重列出。首页待审核显示申请份数，可能一人多款。',新增审核:'较 '+time(d.report.previous)+' 新增的待审核达人',建议通过:'六项前提全部满足，发布率低于 30% 标记后继续评估。官方带货能力、账号、同类视频 ≥100 赞、无同类作品时达人提供的任一本人作品 >500 赞、同类成交 ≥1 件任一达标。分数仅排序，逐款人工审批。',跟进中:'待审核中还需跟进的达人，已通知留档的重复申请除外。'})[label]||''
+ $('detail').innerHTML='<h2>'+label+' · '+(total??'—')+'</h2><small>'+tip+'</small>'+subgroups(label,arr)+(label==='历史批次回执'?receiptSummary(d.report.batchReceipt):label==='未回复复核'?auditSummary(d.report.inboxReview):'')+
+ (total==null?'暂无可对比记录':total>arr.length?'<p>平台名单待补齐 '+(total-arr.length)+' 个账号，仅列已核实的名单。</p>':!arr.length?'<p>暂无达人</p>':'')+
+ arr.map(n=>{const p=d.people.find(x=>x.n===n);return p?'<button class="personRow" data-n="'+esc(n)+'">'+avatar(p)+'<span>'+esc(n)+rateTag(p)+'<small>'+esc([p.workflow?.sku,conflictLabel(p)||p.workflow?.stage].filter(Boolean).join(' · '))+'</small></span></button>':'<p>@'+esc(n)+'</p>'}).join('')
+ if($('reasonFilter')){$('oldSheet').onclick=reviewSheet;$('reasonFilter').onchange=e=>{for(const row of $('detail').querySelectorAll('.personRow'))row.style.display=!e.target.value||d.people.find(p=>p.n===row.dataset.n)?.auditGroup===e.target.value?'':'none'}}
+ $('drawer').showModal();$('drawer').scrollTop=0;return
+ }
+ let n=e.target.closest('[data-n]')?.dataset.n,t=e.target.dataset.sync;if(e.target.dataset.sort){let s=e.target.dataset.sort;dir=s===order?-dir:-1;order=s;document.querySelectorAll('[data-sort]').forEach(x=>x.textContent=x.textContent.replace(/ [↓↑]/,'')+(x.dataset.sort===s?(dir===1?' ↑':' ↓'):''));rows()}if(n){if(!$('drawer').open)fromList(null);else if(listSource&&!active)Object.assign(listSource,{scroll:$('drawer').scrollTop,n});show(n)}if(t){e.target.closest('details')?.removeAttribute('open');if(!await post('sync',{type:t}))toast('任务忙，请稍后重试');else{waitingFor=t;const info=await fetch('/sync-state',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);if(info?.type===t&&!info.ended){watchTask(info);toast('正在同步…')}}refresh()}}
+$('q').oninput=rows;$('close').onclick=()=>$('drawer').close();refresh();setInterval(refresh,8000)
+
+// BRANCH_DATA
+const branchGroups=[{"group":"收信与防重","nodes":[{"id":"入口","title":"先看双列表","zh":"按精确账号合并未读和未回复。比对消息、店铺、商品、草稿和规则冲突。","pt":"内部核验，不外发","choices":[["新来信","识别"],["原消息已发","静默"],["待核回执","回执"],["计数异常","缺口"],["规则冲突","人工"],["拒绝联系","静默"]]},{"id":"缺口","title":"列表不完整","zh":"回顶部重采。空搜索仍只显示旧结果时，保留用户输入，确认无草稿再重载。","pt":"内部核验，不发消息","choices":[["完整","入口"],["仍缺","人工"]]},{"id":"回执","title":"发送结果不确定","zh":"按账号、末条来信和唯一出站全文核实，禁止重发。","pt":"内部核验，不发消息","choices":[["回读成功","静默"],["新来信","入口"],["不确定","人工"]]},{"id":"静默","title":"已答、卡片或停止","zh":"仅跳过当前条。要求停止联系时不主动打扰。","pt":"不外发","choices":[["收到新问题","入口"]]},{"id":"人工","title":"交人工核查","zh":"记录账号、商品、原话、缺失字段和建议。涉及承诺、身份、隐私、安全时停发。","pt":"不外发，等待人工意见","choices":[["补齐且明确授权","入口"]]},{"id":"识别","title":"新问题分类","zh":"先答当前问题。核对既有创意、作品和申请，不重复索取。","pt":"内部路由","choices":[["商品","品类"],["发来链接","查片"],["发来业绩","战绩"],["已申请","已申"],["样品问题","状态"],["佣金","佣金"],["签收作品","签收"],["不清楚","人工"]]}]},{"group":"商品与适配","nodes":[{"id":"品类","title":"合作或计划卡","zh":"确认意向，计划卡不是申请。","pt":"Qual produto você gostaria de mostrar primeiro?","choices":[["梯具","梯型"],["保护壳","机型"],["说已申请","已申"],["不感兴趣","静默"]]},{"id":"梯型","title":"明确梯款","zh":"核对材质和尺寸。尊重偏好，不替换原申请。","pt":"Qual medida e material aparecem no produto que você escolheu?","choices":[["已明确","创意"],["冲突","改款"],["危险场景","安全"]]},{"id":"改款","title":"尺寸或款式冲突","zh":"换款重新核实申请、适配和拍法，不继承审批。","pt":"Minha supervisora pediu pra conferir a medida. Qual aparece no seu pedido? Não precisa pedir de novo.","choices":[["确认","创意"],["仍冲突","人工"]]},{"id":"安全","title":"危险演示","zh":"不指导攀爬，不虚构承重或人字功能。","pt":"Vamos filmar do chão, sem subir na escada nem no telhado? Dá pra mostrar o transporte e onde ela cabe fechada.","choices":[["接受","创意"],["坚持危险动作","人工"]]},{"id":"机型","title":"核对准确机型","zh":"iPad 10代10.9或A16 11，MacBook Neo 2026 13英寸A3404。尺寸或照片不足以确认。","pt":"Pode conferir o modelo nos ajustes? Não preciso do número de série.","choices":[["适配","创意"],["不适配","换类"],["不明","人工"]]},{"id":"换类","title":"转问另一类","zh":"只问还未确认的一类。","pt":"Essa capa não encaixa nesse modelo. Você usa algum dos outros aparelhos compatíveis?","choices":[["适配","创意"],["均不符","储备"]]},{"id":"储备","title":"留待新品","zh":"5万粉或均播1000为参考，缺数据先查。不能暗示不适配的壳能装。","pt":"Obrigada por me contar! Se surgir um produto compatível, podemos voltar a conversar.","choices":[["有合适新品","人工"],["无新问题","静默"]]}]},{"group":"创作与取证","nodes":[{"id":"创意","title":"先给灵感","zh":"先看是否已给当款 Brief。发链接须配系统说明及中文审稿译文。","pt":"Uma ideia é mostrar em poucos segundos como você usa o produto no dia a dia. Fique à vontade pra adaptar ao seu estilo!","choices":[["已有想法","认可"],["没有想法","示例"],["危险","安全"],["已给证据","查片"]]},{"id":"认可","title":"尊重已有创意","zh":"不追问脚本。只补未问过的经验。","pt":"Gostei da sua ideia! Já publicou algum vídeo ou fez live com produtos parecidos?","choices":[["做过","索证"],["首次","首次"],["已给链接","查片"],["已问过","静默"]]},{"id":"示例","title":"索要成交案例","zh":"无授权或无成交证据不转发案例。","pt":"Ainda não tenho um link com vendas verificadas pra compartilhar. Que tal começar com uma comparação simples de antes e depois?","choices":[["认可","认可"],["要求证明","人工"]]},{"id":"索证","title":"同类作品和成交","zh":"已有链接只问缺的销量，已给销量只补链接。","pt":"Minha supervisora pediu uma referência. Pode mandar um vídeo seu com um produto parecido e dizer quantas unidades vendeu?","choices":[["视频","查片"],["截图","战绩"],["没有链接","首次"],["已提供","评估"]]},{"id":"首次","title":"首次或无链接","zh":"可以参考相邻品类，不重复追问。","pt":"Pode ser de outra ferramenta ou um print dos resultados, sem dados pessoais.","choices":[["有图","战绩"],["有链接","查片"],["无证据","人工"]]}]},{"group":"作品与判断","nodes":[{"id":"查片","title":"逐条核对视频","zh":"核作者、ID、品种、来源、时间、播放、赞评藏转。缺失留空，授权码分开。","pt":"内部核验，未看不能声称看过","choices":[["已核","反馈"],["商品不明或数据弱","人工"],["登录限制","人工"],["授权码","授权"]]},{"id":"反馈","title":"具体反馈","zh":"仅替换已核数据，写一处可见细节，不把互动当成交。","pt":"Minha supervisora pediu pra rever o vídeo de {produto}. Vi {likes} curtidas. Gostei de {detalhe}.","choices":[["缺成交","转化"],["已给战绩","评估"],["想长期合作","系列"]]},{"id":"战绩","title":"截图与战绩","zh":"保留统计期、币种、件数、品类、来源。直播、视频、商品及全店分别计。","pt":"Obrigada pelos números! Minha supervisora pediu pra separar os resultados por conteúdo.","choices":[["缺单条销量","转化"],["有完整数据","评估"],["不清楚","人工"]]},{"id":"转化","title":"补单条成交","zh":"不从播放推断转化，不重复问。","pt":"Você sabe quantas unidades foram vendidas por esse vídeo, separadamente da live?","choices":[["给出数字","评估"],["无法归因","人工"],["只给链接","查片"]]},{"id":"评估","title":"综合判断","zh":"梯具按既有10万粉或30天商品均播2000参考。同类单条≥100赞，无同类时本人提供的任一作品>500赞可放宽。结合意愿、同类成交和账号质量。","pt":"内部建议，不代表审批","choices":[["适合长期","系列"],["已申请","已申"],["无申请且适合","申请"],["临界或弱","人工"]]},{"id":"系列","title":"一个样品多条内容","zh":"交流长期意向，不能承诺寄送或强制条数。","pt":"Minha supervisora pediu pra conversar sobre uma parceria de longo prazo. Se a amostra for liberada, você toparia testar vários vídeos com ela, cada um com um uso diferente?","choices":[["接受且已申请","已申"],["未申请","申请"],["有疑问","人工"],["不愿意","静默"]]}]},{"group":"样品与合作","nodes":[{"id":"申请","title":"引导免费申请","zh":"确认当款未申请、有意愿、有入口才引导。","pt":"Se fizer sentido pra você, pode solicitar a amostra grátis pelo convite. Eu cuido da criação e a supervisão avalia cada pedido.","choices":[["已提交","已申"],["入口异常","缺货"],["问能否通过","状态"]]},{"id":"已申","title":"已申请或自述","zh":"区分自述与平台状态，不重复邀请。单纯告知已申请且已答过就静默。","pt":"Obrigada por avisar! Eu acompanho a criação, e minha supervisora analisa os pedidos com a equipe.","choices":[["未聊创意","创意"],["问进度","状态"],["仅致谢","静默"],["资料矛盾","人工"]]},{"id":"状态","title":"询问审批和发货","zh":"当款实时核实，主管团队人工审批，不承诺结果或日期。","pt":"Minha supervisora pediu pra acompanhar o seu caso. Ainda não tenho uma confirmação pra te passar.","choices":[["已签收","签收"],["缺货","缺货"],["异常订单","人工"],["等待中","静默"]]},{"id":"缺货","title":"无法申请","zh":"分清商品库存和免费样品额度。恢复后也先核对已有申请。","pt":"A opção que não aparece é a de amostra grátis ou a de compra?","choices":[["样品缺货","人工"],["已恢复且未申请","申请"],["已提交","已申"]]},{"id":"佣金","title":"询问佣金","zh":"看邀请，销量增长后可谈长期合作，不承诺比例。","pt":"A comissão aparece no convite. Com um bom volume de vendas, podemos conversar sobre uma comissão maior e uma parceria de longo prazo.","choices":[["接受","创意"],["要具体承诺","人工"]]}]},{"group":"履约与复盘","nodes":[{"id":"签收","title":"签收与创作","zh":"只在获准跟进的对话交流，直播和短视频分开。","pt":"Que bom que chegou! Você prefere começar com vídeo ou live?","choices":[["视频已发","履约"],["直播","直播"],["有计划","静默"],["物流异常","人工"]]},{"id":"履约","title":"本店履约视频","zh":"作品与样品商品、型号、挂车逐项匹配，查开头、演示、互动及联盟订单。","pt":"Obrigada pelo link! Vou conferir o conteúdo e o produto marcado.","choices":[["同款","查片"],["错款或无挂车","人工"],["有授权","授权"]]},{"id":"直播","title":"直播复盘","zh":"记录场次、时间、销量，不能替代视频履约。","pt":"Como foi a live? Se tiver os números dessa sessão, pode compartilhar sem dados pessoais?","choices":[["已给数据","战绩"],["无数据","静默"]]},{"id":"授权","title":"授权码","zh":"不得展示、复制到话术或默认同意推广。","pt":"Obrigada! Precisamos conferir a qual vídeo a autorização se refere e o prazo de uso.","choices":[["待核范围","人工"]]},{"id":"发前","title":"发送前复查","zh":"任何拟发话术必须先过此关。核账号、当款、最新来信、草稿、证据、授权、锁和历史回执。","pt":"仅允许单次发送，回读后登记","choices":[["同条已答","静默"],["变化","入口"],["不确定","回执"],["明确送达","静默"],["无法判断","人工"]]}]}]
+// END_BRANCH_DATA
+;(()=>{
+const modal=$('flow'),box=$('fcontent'),nodes=branchGroups.flatMap(g=>g.nodes),by=id=>nodes.find(x=>x.id===id)
+let path=['入口'],timer,mode='tree',step=0
+const demo=['入口','识别','品类','梯型','创意','认可','索证','查片','反馈','转化','评估','系列','已申','发前','静默']
+function stop(){clearInterval(timer);timer=null;$('fplay').textContent='▶ 演示'}
+function visit(id){path.push(id);mode='tree';paint()}
+function paint(){
+ const q=$('ffind').value.toLowerCase().trim()
+ const a=by(path.at(-1))
+ box.innerHTML='<div class="fpath">路径　'+path.map((id,i)=>'<button data-index="'+i+'">'+esc(by(id).title)+'</button>').join(' → ')+'</div><div class="froot">达人合作 · 选择问题查看下一步</div><div class="fgrid">'+branchGroups.map((g,i)=>'<div class="fg"><b>0'+(i+1)+'　'+esc(g.group)+'</b>'+g.nodes.map(x=>'<button data-go="'+x.id+'" class="'+(x.id===a.id?'on':a.choices.some(c=>c[1]===x.id)?'next':'')+'" style="opacity:'+(q&&!JSON.stringify(x).toLowerCase().includes(q) ? .33 : 1)+'">'+esc(x.title)+'</button>').join('')+'</div>').join('')+'</div><div class="fbody"><section><h2>'+esc(a.title)+'</h2><p>'+esc(a.zh)+'</p><p class="pt">'+esc(a.pt)+'</p><small>审核参考 · 无发送功能。括号字段须用当条已核事实替换。</small></section><section><h2>达人接下来可能怎么回？</h2><p>'+a.choices.map(([label,id])=>'<button data-go="'+id+'">'+esc(label)+' → '+esc(by(id).title)+'</button>').join('')+'</p><button data-go="发前">拟发送 → 发前复查</button><button data-go="人工">无法判断 → 人工</button><p><small>先答新问题，再补尚未提供的证据。审批和寄样均由人工完成。</small></p></section></div>'
+ const nav=box.querySelector('.fpath');nav.scrollLeft=nav.scrollWidth
+}
+function storyCounts(people){
+ const tests=[
+ ['拒绝与暂停','静默',/nao (quero|tenho interesse)|sem interesse|pare de/],
+ ['视频链接','查片',/https?:[^ ]*tiktok|vm\.tiktok|vt\.tiktok/],
+ ['授权码','授权',/autoriz|spark ads|codigo de anuncio|#[\w+/=]{22}/],
+ ['成交与业绩','战绩',/vendi|venda|fatur|gmv|conver|pedido[s]? vendidos|r\$|resultado/],
+ ['佣金与报价','佣金',/comiss|porcent|cache\b|remunera/],
+ ['入口与缺货','缺货',/indispon|esgot|estoque|nao (consigo|aparece|dispon)/],
+ ['物流与签收','签收',/chegou|recebi (o|a) produt|recebi a amostra|entreg|rastre/],
+ ['申请与审批进度','状态',/aprov|enviar a amostra|libera|envio|enviou/],
+ ['已提交申请','已申',/solicitei|pedi a |fiz (a |o )?(pedido|solicit)|ja pedi/],
+ ['直播','直播',/\blive[s]?\b|ao vivo/],
+ ['保护壳与设备','机型',/ipad|macbook|notebook|\bmac\b|\bbook\b|modelo|tablet|capa|polegada|a\d{4}|iphone/],
+ ['梯具与规格','梯型',/escada|inox|alumin|metro|telescop/],
+ ['首次或没有案例','首次',/primeir|nunca|nao tenho (link|video)|comecando/],
+ ['拍摄与作品','创意',/video|grav|conteudo|post|film|ideia|criativ|produzir/],
+ ['样品意向','品类',/solicitar|amostra|gratis|gratuita/],
+ 
+ ['合作与邀请','品类',/\btopo\b|aceito|vamos|quero sim|com certeza|parcer|interess|divulg|convite|colab|trabalh|vitrine|promover|produto/],
+ ['致谢与确认','静默',/obrigad|agradec|valeu|aguard|perfeito|^(sim|ok|blz|certo|tudo bem|claro|combinado|beleza|bom|legal|top|show|otimo|ta bom|esta bem)\b/],
+ ['问候','品类',/\boi+\b|ola|bom dia|boa (tarde|noite)|tudo bem|^opa/],
+ ['图片待辨','人工',/imagem|foto|print/],
+ ['表情与符号','静默',/^[^a-z0-9]+$/],
+ ['设备或条件自述','识别',/tenho|possuo|uso |aqui em casa/],
+ ['疑问与补充','识别',/\?|como |pode|posso|qual |disponivel/],
+ ['意愿与计划','识别',/\bsim\b|quero|faria|fazer|\bvou\b|consigo|consegui|adoraria/],
+ ['否定或限制','识别',/\bnao\b|infelizmente|ainda|impossivel/],
+ ['其他待辨','人工',/.*/]]
+ const rows=tests.map(([label,id])=>({label,id,n:0,actors:new Set})),all=new Set;let total=0
+ for(const p of people)for(const r of p.thread?.rows||[])if(r.side==='in'){
+ const s=String(r.body||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+ let i=tests.findIndex(t=>t[2].test(s));if(i>=tests.length-2&&r.pics?.length)i=18
+ rows[i].n++;rows[i].actors.add(p.n);all.add(p.n);total++}
+ return {total,accounts:all.size,rows:rows.map(({label,id,n,actors})=>({label,id,n,count:actors.size})).sort((a,b)=>b.n-a.n)}
+}
+const cast=[
+ ['Lia','第一条带货视频','索证','Já tenho uma ideia! O que preciso mandar?','我有创意了，需要发什么资料？','#ffba87'],
+ ['Caio','工具实测博主','查片','Aqui vão dois vídeos meus de ferramentas.','这是我的两条工具视频。请逐条核查。','#79d6bf'],
+ ['Bia','晒出销售截图','战绩','Mandei um print das vendas do mês.','我发了本月的销量截图。','#cab4ff'],
+ ['Rui','工地里的新搭档','梯型','Quero mostrar a escada na obra.','我想在工地展示梯子。','#f5cd64'],
+ ['Nina','数码开箱日','机型','Tenho um tablet. A capa serve?','我有台平板，这个壳能装吗？','#9bc9ff'],
+ ['Davi','样品申请之后','已申','Já solicitei. Qual é o próximo passo?','已申请，下一步做什么？','#f4a4af'],
+ ['Isa','签收后的直播','签收','Chegou hoje! Vamos planejar?','今天收到了，来商量下怎么拍？','#98dedc'],
+ ['Leo','长期合作邀约','佣金','Como funciona a comissão?','佣金是怎么算的？','#b8d684']
+]
+const lines={'视频':'Aqui está o link do vídeo.','截图':'Mandei o print das vendas.','没有链接':'Não tenho o link.','有图':'Tenho este print.','有链接':'Achei o link!','无证据':'É a minha primeira vez, ainda não tenho resultados.','已提供':'Já mandei os dois.','想长期合作':'Quero uma parceria de longo prazo.','给出数字':'Foram oito unidades nesse vídeo.','无法归因':'Só tenho o total da loja.','只给链接':'Só tenho o link.','接受且已申请':'Topo! Já pedi a amostra.','未申请':'Ainda não pedi.','有疑问':'Preciso garantir vendas?','不愿意':'Prefiro não participar.','已明确':'É a de inox de 3,8 m.','冲突':'Aparecem duas medidas diferentes.','危险场景':'Pensei em subir para filmar.','适配':'Tenho o iPad A16 de 11 polegadas.','不适配':'É um tablet Android.','均不符':'Não tenho nenhum dos dois.','já':'','已有想法':'Tenho uma ideia de vídeo.','没有想法':'Pode me dar um exemplo?','已给证据':'Veja o link que mandei.','做过':'Já fiz um vídeo parecido.','首次':'É a primeira vez.','已给链接':'Segue o link.','已提交':'Já solicitei.','入口异常':'A opção sumiu.','问能否通过':'Vão aprovar meu pedido?','问进度':'Tem novidades sobre o pedido?','仅致谢':'Obrigada!','已签收':'Chegou hoje.','缺货':'Está indisponível.','等待中':'Vou aguardar.','接受':'Combinado!','要具体承诺':'Pode garantir uma comissão maior?','视频已发':'Já postei, aqui está o link.','直播':'Fiz uma live.','有计划':'Vou gravar amanhã.','已给数据':'Enviei os dados da live.','无数据':'Não tenho os números.','不感兴趣':'Não tenho interesse.','梯具':'Quero a escada.','保护壳':'Quero a capa.','说已申请':'Já pedi a amostra.'}
+function portrait(i){
+ const c=cast[i][5],skin=['#ffc39f','#a35e42','#e49a72','#ce8156'][i%4],hair=['#482d41','#272439','#613a2c','#27333f'][i%4]
+ return '<svg class="portrait" viewBox="0 0 280 160" style="background:'+c+'" aria-hidden="true"><circle cx="140" cy="102" r="91" fill="#fff" opacity=".36"/><path d="M25 46h32m-16-16v32m180 32h28m-14-14v28M203 23h14m-7-7v14" stroke="white" stroke-width="3"/><g fill="'+hair+'"><rect x="90" y="16" width="100" height="'+(i%2?77:129)+'" rx="44"/>'+(i%3===2?'<circle cx="105" cy="34" r="26"/><circle cx="175" cy="34" r="26"/>':'')+'</g><path d="M62 166Q75 119 140 119T218 166" fill="#233c52"/><path d="M102 125L140 160 178 125" fill="white"/><g fill="'+skin+'"><rect x="125" y="98" width="30" height="40" rx="14"/><circle cx="99" cy="83" r="10"/><circle cx="181" cy="83" r="10"/><rect x="99" y="32" width="82" height="88" rx="40"/></g><path d="M94 73Q88 10 147 21Q193 21 184 71Q159 63 147 41Q133 61 94 73" fill="'+hair+'"/><g fill="#212538"><ellipse cx="121" cy="80" rx="4" ry="6"/><ellipse cx="159" cy="80" rx="4" ry="6"/></g><path d="M131 98q9 9 18 0" stroke="#773636" stroke-width="3" stroke-linecap="round" fill="none"/>'+(i%3===1?'<g stroke="#202741" stroke-width="3" fill="none"><circle cx="121" cy="80" r="14"/><circle cx="159" cy="80" r="14"/><path d="M135 80h10"/></g>':'')+(i===3||i===5?'<path d="M86 56Q90 7 140 7T194 56Z" fill="#f78c3e"/><rect x="80" y="50" width="120" height="10" rx="5" fill="#ffed96"/>':'')+'</svg>'
+}
+let actor=0,trail=[],phase=false,marks=[],saved=true
+try{marks=JSON.parse(localStorage.getItem('br.quest.v1')||'[]')}catch{saved=false}
+const btn=(cmd,label,style='')=>'<button class="'+style+'" data-quest="'+cmd+'">'+label+'</button>'
+function display(html){stop();$('ffind').value='';box.innerHTML='<div class="quest">'+html+'</div>';modal.scrollTop=0}
+function lobby(){
+ display('<h2>选一位达人，开始对话</h2><small>模拟来信 → 选店铺回复 → 选达人反应或核查结果。可回退重试，全程不发送、不审批。</small><div class="cast">'+cast.map(([name,title,id,pt,zh],i)=>btn('start:'+i,portrait(i)+'<div><b>0'+(i+1)+'　'+title+'</b>'+name+' · '+zh+'</div>','hero')).join('')+'</div><details '+(marks.length?'open':'')+'><summary>待改话术 · '+marks.length+'　'+(saved?'仅存本浏览器':'仅本次有效')+'</summary>'+marks.map(x=>btn('resume:'+marks.indexOf(x),cast[x.actor][0]+' · '+by(x.path.at(-1).id).title)).join(' ')+'</details>')
+}
+function stats(){
+ const a=typeof offlineStats!=='undefined'?offlineStats:d&&storyCounts(d.people)
+ if(!a){display('<div id="awaitStats">正在加载本地会话…</div>');return}
+ display('<h2>'+a.total+' 条来信 · '+a.accounts+' 位达人</h2><small>本地会话快照，仅计达人发言。每条按首个匹配的关键词归一类，人数按账号去重，跨类有重叠。选一类进入模拟，待辨项交人工。分类不用于自动发送。</small>'+a.rows.map((r,i)=>btn('type:'+i,'<b class="bar" style="width:'+45*r.n/Math.max(1,a.rows[0].n)+'%"></b>'+r.label+'　'+r.n+' 条 · '+r.count+' 人　›','pick')).join(''))
+ currentStats=a.rows
+}
+let currentStats=[]
+function play(){
+ const t=trail.at(-1),n=by(t.id),[name,title]=cast[actor],end=['静默','人工'].includes(n.id),internal=/^(内部|不外发|仅允许)/.test(n.pt)
+ const hasSales=trail.some(x=>x.phase==='only'||x.phase==='proof');const pt=n.id==='反馈'?'Minha supervisora pediu pra rever os vídeos. No do cavalete, vi 126 curtidas. Gostei de como você mostrou a montagem passo a passo!':n.pt
+ const key=JSON.stringify({actor,path:trail}),flag=marks.some(x=>JSON.stringify(x)===key)
+ const pick=(cmd,a,b)=>btn(cmd,esc(a)+'<span>'+esc(b)+'</span>','pick')
+ const options=n.choices.map(([label,id],i)=>{
+ if(hasSales&&n.id==='反馈'&&i===0)return ''
+ if(phase==='only'&&i!==0&&i!==2)return ''
+ if(phase==='proof')return i===0?pick('prooflink','Aqui está o vídeo dessas vendas.','发来对应视频'):i===1?pick('hold','Só tenho o print.','只有截图，暂交人工'):''
+ const say=!internal&&lines[label]&&!(n.id==='换类'&&label==='适配')
+ return pick('next:'+i,(i+1)+'　'+(say||label),say?label:'情境变化 · '+by(id).title)}).join('')
+ display('<h2>'+title+'　/　第 '+trail.length+' 关</h2><small>'+trail.map(x=>by(x.id).title).join('　›　')+'</small><div class="scene"><aside>'+portrait(actor)+'<div><strong>'+name+'　·　虚构剧情</strong><p>本关目标　'+n.title+'</p>'+esc(n.zh)+'</div></aside><article><b>'+(t.pt?name+' 说':'当前情况')+'</b><div class="line">'+esc(t.pt||t.zh)+(t.pt?'<p>'+esc(t.zh)+'</p>':'')+'</div>'+
+ (end?'<h2>'+ (n.id==='人工'?'本轮结束 · 转人工核对':'本轮结束 · 等新消息')+'</h2><p>'+esc(n.zh)+'</p>'+btn('start:'+actor,'重玩本角色')+' '+btn('lobby','换个角色'):
+ !phase?'<b>'+(internal?'选择核查动作':'你会怎么回复？')+'</b>'+pick('choose',internal?n.title:pt,n.id==='反馈'?'主管让我复看视频。支架视频有126赞，分步展示组装很清楚。（模拟数据）':n.zh)+(n.id==='战绩'?pick('proof','Minha supervisora pediu pra relacionar as vendas ao conteúdo. Pode mandar o link do vídeo desse produto?','已知商品销量，主管希望核对对应视频，只补问链接。'):'')+(n.id==='索证'?pick('only','Já vi os números. Pode me mandar só o link desse vídeo?','仅在已有成交数据时，补问对应链接。'):'')+pick('hold','信息不足，交人工核对','停止本轮，不外发'):
+ '<div class="pt">'+esc(phase==='proof'?'Minha supervisora pediu pra relacionar as vendas ao conteúdo. Pode mandar o link do vídeo desse produto?':phase==='only'?'Já vi os números. Pode me mandar só o link desse vídeo?':internal?n.zh:pt)+'</div><p><b>'+(internal?'选择核查结果':'接下来，达人会怎么回？')+'</b></p>'+options)+'</article></div>'+
+ btn('back','← 上一步')+' '+btn('flag',flag?'★ 已标待改 · 点击撤销':'☆ 标记本关待改')+' '+btn('lobby','角色大厅')+'<details><summary>回看本轮对话</summary>'+trail.map((x,i)=>'<p>'+esc(x.pt||x.zh)+'</p>'+(i<trail.length-1?'<p>店铺 / 核查　'+esc(x.action)+'</p>':'')).join('')+'</details>')
+}
+box.addEventListener('click',e=>{
+ const b=e.target.closest('[data-quest]');if(!b)return
+ const [cmd,v]=b.dataset.quest.split(':'),i=Number(v)
+ if(cmd==='lobby')return lobby()
+ if(cmd==='start'){actor=i;const [,,id,pt,zh]=cast[i];trail=[{id,pt,zh}];phase=false}
+ if(cmd==='type'){const r=currentStats[i];actor=Math.max(0,cast.findIndex(c=>c[2]===r.id));trail=[{id:r.id,zh:r.label+' · '+by(r.id).title}];phase=false}
+ if(cmd==='choose'||cmd==='only'||cmd==='proof')phase=cmd
+ if(cmd==='prooflink'){Object.assign(trail.at(-1),{phase,action:box.querySelector('.pt').textContent});trail.push({id:'查片',pt:'Aqui está o vídeo dessas vendas.',zh:'发来对应视频'});phase=false}
+ if(cmd==='next'||cmd==='hold'){
+ const last=trail.at(-1),n=by(last.id),[label,id]=cmd==='hold'?['信息不足','人工']:n.choices[i]
+ last.action=cmd==='hold'?'交人工':box.querySelector('.pt').textContent;last.phase=phase
+ trail.push({id,zh:label,pt:cmd==='hold'||/^(内部|不外发|仅允许)/.test(n.pt)||n.id==='换类'&&label==='适配'?'':lines[label]||''});phase=false
+ }
+ if(cmd==='back'){if(phase)phase=false;else if(trail.length===1)return lobby();else{trail.pop();phase=trail.at(-1).phase;delete trail.at(-1).phase;delete trail.at(-1).action}}
+ if(cmd==='flag'){
+ const m={actor,path:structuredClone(trail)},j=marks.findIndex(x=>JSON.stringify(x)===JSON.stringify(m))
+ if(j<0)marks.push(m);else marks.splice(j,1)
+ try{localStorage.setItem('br.quest.v1',JSON.stringify(marks))}catch{saved=false}}
+ if(cmd==='resume'){actor=marks[i].actor;trail=structuredClone(marks[i].path);phase=false}
+ play()
+})
+$('fgame').onclick=lobby;$('fstats').onclick=stats
+$('fopen').onclick=()=>{lobby();modal.showModal()}
+$('fexit').onclick=()=>modal.close();modal.onclose=stop
+$('fhome').onclick=()=>{stop();mode='tree';path=['入口'];$('ffind').value='';paint();modal.scrollTop=0}
+
+$('ffind').oninput=()=>{stop();paint()}
+$('fplay').onclick=()=>{if(timer)return stop();$('fhome').click();step=0;$('fplay').textContent='Ⅱ 暂停';timer=setInterval(()=>{visit(demo[++step]);if(step===demo.length-1)stop()},4200)}
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;stop();const {go,index}=b.dataset;if(go)visit(go);if(index!=null){path.length=Number(index)+1;paint()}}
+window.addEventListener('hashchange',()=>{if(location.hash==='#flow'&&!modal.open)$('fopen').click()})
+if(location.hash==='#flow')$('fopen').click()
+})()
+</script></html>
+
+

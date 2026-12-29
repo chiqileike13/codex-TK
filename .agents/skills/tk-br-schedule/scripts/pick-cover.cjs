@@ -1,0 +1,15 @@
+const {call,view}=require('./ziniao.cjs')()
+const assert=require('node:assert/strict'),cp=require('node:child_process'),path=require('node:path')
+const [id,seconds,day]=process.argv.slice(2)
+const {items}=JSON.parse(cp.execFileSync(process.execPath,[path.join(__dirname,'day.cjs'),...(day?['preview',day]:[])],{encoding:'utf8'}))
+const row=items.find(x=>x.id===id)
+assert(row&&row.file&&!row.receipt&&view.route==='/tiktokstudio/upload'&&view.zone==='America/Sao_Paulo')
+const duration=Number(cp.execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',row.file]))
+const fraction=Number(seconds)/duration
+assert(fraction>0&&fraction<1)
+function exec(src){return call('exec','--base64',Buffer.from(src).toString('base64')).result}
+const before=exec(`(()=>{let e=document.querySelector('.FramePicker__canvas'),i=document.querySelector('.FramePicker__indicator');if(!e||!i||!document.body.innerText.includes(${JSON.stringify(path.basename(row.file))}))return 'missing';let r=e.getBoundingClientRect(),w=i.getBoundingClientRect().width;if(!w||r.width<=w)return 'missing';let x=r.x+w/2+(r.width-w)*${fraction},y=r.y+r.height/2,old=i.style.left;for(let k of ['mousedown','mousemove','mouseup','click'])e.dispatchEvent(new MouseEvent(k,{clientX:x,clientY:y,buttons:k==='mousedown'?1:0,bubbles:true,view:window}));return old})()`)
+assert.notEqual(before,'missing')
+const after=exec("document.querySelector('.FramePicker__indicator').style.left")
+assert(parseFloat(after)>0)
+console.log({id,seconds,before,after,action:'Review frame before Salvar'})

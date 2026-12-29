@@ -1,0 +1,27 @@
+'use strict'
+const {test}=require('node:test'),a=require('node:assert/strict')
+const {merge,compact,html}=require('./rule-inbox.cjs')
+const msg=(body,side='in')=>({side,body})
+const event=(name,id,m)=>({status:'manual',id,name,reason:'case',afterOpen:{messages:m}})
+const first=event('a','first',[msg('Posso ajudar?','out'),msg('Eu pedi a amostra')])
+test('相同来信只登记一次；不合并不同达人，保留后补问候的独立证据',()=>{
+ const r=merge({},[first,first,{...first,name:'b'},event('a','next',[...first.afterOpen.messages,msg('Oi boa noite')])])
+ a.equal(r.added.length,3)
+ a.equal(r.added[2].original,'Oi boa noite')
+ a.ok(r.added[2].prior.includes('Eu pedi'))
+ a.equal(merge(r.db,[first]).added.length,0)
+ a.equal(merge(r.db,[]).added.length,0)
+})
+test('只取相关轮次，图片保留待核，屏蔽隐私与 HTML',()=>{
+ const ev=event('a','p',[msg('旧内容'.repeat(500)),msg('qual modelo?','out'),{...msg('<script> teste@demo.com'),image:true}])
+ const r=merge({},[ev])
+ a.ok(!JSON.stringify(compact(r.added)).includes('旧内容'))
+ a.ok(!JSON.stringify(r.db).includes('teste@demo'))
+ a.ok(r.added[0].image)
+ a.doesNotMatch(html(r.db),/<script|<form|<button/i)
+ a.equal(merge({},[{...ev,status:'sent'}]).added.length,0)
+})
+test('重复回放有重叠片段时保留追问，按连续对话末段比对',()=>{
+ const x=event('a','new',[msg('Eu pedi a amostra'),msg('tudo bem?','out'),msg('Eu pedi a amostra')])
+ a.equal(merge({},[first,x]).added[1].original,'Eu pedi a amostra')
+})

@@ -1,0 +1,7 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const [day,id]=process.argv.slice(2)
+assert(/^\d{4}-\d\d-\d\d$/.test(day)&&/^[A-Z0-9-]+$/.test(id))
+const f=path.resolve(__dirname,'../../../..','build/br-plan-1218',day+'-brief.md')
+const data=fs.readFileSync(f,'utf8').split('\n')
+assert(data.some(line=>line.startsWith('|'+id+'|')&&line.includes('|待处理|')))
+fs.writeFileSync(f,data.map(line=>line.replace('|待处理|',line.startsWith('|'+id+'|')?'|待授权，未上传|':'|未执行|')).join('\n'))

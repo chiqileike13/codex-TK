@@ -89,4 +89,36 @@ test('official feedback regenerates from the original account and current verifi
  p.creatorDetail.cooperation.预计发布率='40%'
  assert.ok(!m.recheck(p,x,state,now))
 })
+test('a selected profile example asks about that specific work once, never asks for the link again or counts it as supplied',()=>{
+ const {now,p,state,d}=scenario(),m=mod(),t=p.tracks[0]
+ p.workflow.waiting=false
+ state.a.reply=p.thread.rows.at(-1).body='Anotei sua ideia para o vídeo!'
+ p.thread.rows[1].body='Meu perfil tem alguns, consegue dar uma olhada?'
+ Object.assign(t.checks,{型号适配:true,'当款 Brief':true,具体拍法:true})
+ t.values.无同类视频=true
+ const exampleId='7412345678901234567',id='7512345678901234567',url='https://www.tiktok.com/@'+p.n+'/video/'
+ const work={author:p.n,videoId:exampleId,canonical:url+exampleId,verified:true,authorVerified:true,likes:88700,likesApprox:true,checkedAt:new Date(now-60000).toISOString()}
+ p.works=[work]
+ p.creatorDetail={n:p.n,schema:2,at:new Date(now-5000).toISOString(),commerce:{视频数:1},videos:[{commerceRank:1,id,url:url+id,title:'Mochila de viagem',plays:820,likeCount:28}]}
+ const pick={kind:'official',exampleId,sku:d.sku,reason:'只确认已核过的那条主页作品'}
+ const job=m.prepare(p,state,pick,now)
+ assert.ok(job?.action.official)
+ assert.match(job.action.reply,/88,7 mil/)
+ assert.match(job.action.reply,/referência\?$/)
+ assert.doesNotMatch(job.action.reply,/mande|link|enviar|aprovad/i)
+ assert.ok(N.safe(job.action.reply,p,job.action,valid,now))
+ assert.ok(!N.safe(job.action.reply.replace('88,7','88,8'),p,job.action,valid,now))
+ assert.deepEqual(t.routes,[])
+ assert.ok(!m.prepare(p,state,{...pick,exampleId:id},now))
+ for(const change of [{author:'another'},{authorVerified:false},{likes:500},{verified:false},{checkedAt:'2020-01-01'}]){
+  p.works=[{...work,...change}]
+  assert.ok(!m.prepare(p,state,pick,now))
+ }
+ p.works=[work]
+ p.thread.rows.unshift({side:'out',body:'Posso indicar o vídeo de 88,7 mil curtidas como referência?'})
+ assert.ok(!m.prepare(p,state,pick,now))
+ p.thread.rows.shift()
+ t.values.无同类视频=false
+ assert.ok(!m.prepare(p,state,pick,now))
+})
 

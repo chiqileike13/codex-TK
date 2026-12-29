@@ -117,6 +117,17 @@ function correlate(rows,products){
    const invite=rows.findLastIndex(r=>r.side==='out'&&r.body?.includes('anbiux-br.pages.dev/'+slug+'/')&&findTarget(fold(r.body.split('\nEscada ')[0]),products)===s)
    const discussion=rows.slice(invite+1).filter(r=>['in','out'].includes(r.side)&&r.body&&!r.system&&!r.card&&!r.automated)
    const ambiguity=discussion.some(r=>findTarget(fold(r.body),products)===null||/articulad|prefiro outr|nao quero|desisti|cancelei|outra medida/.test(fold(r.body)))
+   const applied=rows.findLastIndex((r,i)=>i>invite&&r.side==='in'&&!r.card&&!r.system&&
+    /\b(?:eu ja solicitei|(?:ja |acabei de )?solicit(?:ei|ar) (?:a )?amostra|pedi (?:a )?amostra)\b/.test(fold(r.body))&&
+    !/\b(?:nao|nunca|ainda vou|vou|tentei|se)\b|\?/.test(fold(r.body)))
+   if(invite>=0&&!ambiguity&&applied>invite&&rec.values.双向交流&&rec.values.意愿){
+    rec.values.型号=true;rec.proof.型号=[invite,applied]
+    const answer=rows.findLastIndex((r,i)=>i>applied&&r.side==='in'&&!r.system&&!r.card&&
+     /(?:obras? (?:na|em) (?:minha )?casa|construcao da minha casa).{0,72}(?:conteudos?|videos?|gravacao)/.test(fold(r.body))&&
+     !risk(fold(r.body))&&!/\b(?:nao|nunca|talvez|desisti)\b|\?/.test(fold(r.body))&&
+     rows[i-1]?.side==='out'&&/em que situacao.{0,62}(?:video|gravar)/.test(fold(rows[i-1].body)))
+    if(answer>=0&&rec.values.创意==null){rec.values.创意=true;rec.proof.创意=[answer-1,answer]}
+   }
    const end=rec.proof.创意?.[1]
    if(invite>=0&&!ambiguity&&end>invite&&rec.values.意愿&&rec.values.双向交流&&
     discussion.some(r=>r.side==='in'&&/\b(?:vamos gravar|vou gravar|vou mostrar|quero gravar|consigo (?:mostrar|demonstrar)|posso gravar|ja solicitei)\b/.test(fold(r.body)))){

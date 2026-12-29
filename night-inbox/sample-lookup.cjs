@@ -10,7 +10,17 @@ function resolve(n,x){
  if(x.empty||x.candidates.filter(z=>z===n).length!==1||!x.details)return
  const labels=x.details.split('\n').map(s=>s.trim()).filter(s=>/^(已取消|已过期|已拒绝|待审核|待发货|已发货|处理中|已完成)$/.test(s))
  if(!labels.length)return
- return {...base,hit:true,empty:false,stage:labels.length===1?labels[0]:'多份记录待核',title:labels.length===1?x.title:undefined}
+ const titles=x.details.split('\n').map(t=>t.trim()).filter(t=>/^(?:Kit|Capa|Smart |Escada|Case |Protetor)\b/i.test(t))
+ const title=labels.length===1&&titles.length===1?titles[0]:undefined
+ const row={...base,hit:true,empty:false,stage:labels.length===1?labels[0]:'多份记录待核',title}
+ if(title&&row.stage==='待审核'&&x.group?.n===n&&base.candidates===1){
+  try{
+   // Same ID, product, status and group verification as the pending-list reader.
+   const sample=require('./pending-list.cjs').decode(['','',n,'','','','','','1 条申请'],x.group).items[0]
+   if(sample.title===title)Object.assign(row,{application:sample.id,pid:sample.pid,skuId:sample.skuId})
+  }catch{ /* A title alone cannot prove an application identifier. */ }
+ }
+ return row
 }
 function pending(scope,active,done){
  const allowed=new Set(scope.groups.filter(x=>x.group==='未匹配申请').map(x=>x.n))
@@ -31,7 +41,7 @@ function filtered(fields,tags){
   return !!placeholder||!(s==='达人昵称'||/^\d{1,3}\s*\/\s*页$/.test(s))
  })
 }
-function lookupPage(shop,mode,n,old,hasFilters){
+function lookupPage(shop,mode,n,old,hasFilters,capture){
  const all=s=>Array.from(document.querySelectorAll(s)),active=()=>all('.core-tabs-header-title-active').map(el=>el.innerText.split('\n')[0])
  const input=document.querySelector('input[placeholder="搜索达人昵称"]')
  if(location.origin!=='https://seller-br.tiktok.com'||location.pathname!=='/affiliate/sample/sample-request'||
@@ -76,8 +86,10 @@ function lookupPage(shop,mode,n,old,hasFilters){
   if(expander){expander.click();return result}
   if(r.nextElementSibling?.cells.length===1){
    result.details=r.nextElementSibling.innerText
-   const lines=result.details.split('\n'),k=lines.findIndex(s=>/^(已取消|已过期|已拒绝|待审核|待发货|已发货|处理中|已完成)$/.test(s))
-   if(k>0)result.title=lines[k-1].trim()
+   if(result.details.includes('待审核')&&capture)try{
+    const hits=capture()?.filter(g=>g.n===n)
+    if(hits?.length===1)result.group=hits[0]
+   }catch{}
   }
  }
  return result
@@ -119,7 +131,7 @@ function lookupOwned(queue,stop,onRow){
  const shop=c.read(path.join(c.engine,'local.json')).shop,surface=sync.page()
  const call=(mode,n='',old='')=>{
   assert(R.owns(lock),'lost lock')
-  return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+','+filtered.toString()+')')
+  return surface.sample('('+lookupPage.toString()+')(...'+JSON.stringify([shop,mode,n,old])+','+filtered.toString()+','+(mode==='read'?require('./pending-list.cjs').capture.toString():'null')+')')
  }
  search(queue,call,c.wait,stop,onRow)
 }

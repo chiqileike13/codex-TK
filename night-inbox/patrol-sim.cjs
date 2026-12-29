@@ -25,6 +25,14 @@ function simulator({freezeOnOpen,freeze=false,draftPolicy='local-templates',lega
   './reliability.cjs':{...require('./reliability.cjs'),acquire(){},owns:()=>true,release(){},begin(x){if(!x.allowed||x.expected.id!==x.current.id||x.state[x.k])throw Error('blocked');x.state[x.k]={handle:x.n,status:'pending',reply:x.pt,at:new Date().toISOString(),intent:{...x.expected,draftHash:x.draftHash}};x.save()}}
  }
  fake['node:fs']=fake.fs
+ // Optional fixed fixture for the answer that precedes a local, verified
+ // supplement. This process does not contact a real translation/draft API.
+ if(typeof model==='function'){
+  fake['./inbox.cjs'].ask=(_cfg,data)=>{
+   calls++
+   return data.map(x=>({id:x.id,...model(x)}))
+  }
+ }
  // A first-contact actor only becomes visible to the panel after the
  // in-memory chat capture, as in an actual incremental round.
  const build=fake['./panel-data.cjs'].build

@@ -109,6 +109,21 @@ function correlate(rows,products){
    if(shop)mark('双向交流')
   }
  }
+ // A sole application can corroborate the exact invitation the creator accepted.
+ // Never transfer an idea to a second model or infer a device from a case application.
+ if(products.length===1){
+  const s=products[0],rec=bySku.get(s),slug=key(s.sku)
+  if(slug&&family(s.sku)==='ladder'&&s.application&&s.stage==='待审核'&&rec.values.型号==null&&!rec.values.暂停或冲突){
+   const invite=rows.findLastIndex(r=>r.side==='out'&&r.body?.includes('anbiux-br.pages.dev/'+slug+'/')&&findTarget(fold(r.body.split('\nEscada ')[0]),products)===s)
+   const discussion=rows.slice(invite+1).filter(r=>['in','out'].includes(r.side)&&r.body&&!r.system&&!r.card&&!r.automated)
+   const ambiguity=discussion.some(r=>findTarget(fold(r.body),products)===null||/articulad|prefiro outr|nao quero|desisti|cancelei|outra medida/.test(fold(r.body)))
+   const end=rec.proof.创意?.[1]
+   if(invite>=0&&!ambiguity&&end>invite&&rec.values.意愿&&rec.values.双向交流&&
+    discussion.some(r=>r.side==='in'&&/\b(?:vamos gravar|vou gravar|vou mostrar|quero gravar|consigo (?:mostrar|demonstrar)|posso gravar|ja solicitei)\b/.test(fold(r.body)))){
+    rec.values.型号=true;rec.proof.型号=[invite,end]
+   }
+  }
+ }
  return bySku
 }
 function answered(tracks,reply){

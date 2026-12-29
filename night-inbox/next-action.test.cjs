@@ -24,6 +24,23 @@ test('official top three and low rate: bounded, only exact creator URLs, no repe
  a.ok(!mod().safe(x.reply.replace(n,'another'),p,x,valid))
  p.thread.rows.push(out(x.reply),inc('Ok!'));a.ok(!mod().plan(p,{now}))
 })
+test('seller of extension ladders needs numeric evidence only, never repeat a sales question',()=>{
+ const p=fixture()
+ p.creatorDetail.cooperation.预计发布率='92%'
+ p.thread.rows=[out('Qual escada?'),inc('Prefiro a escada inox, já vendo a extensiva mas quero começar com a articulada.'),out('Que tal mostrar duas tarefas?'),inc('Perfeito!')]
+ const x=mod().plan(p,{now})
+ a.match(x.reply,/números de vendas da extensiva/)
+ a.doesNotMatch(x.reply,/Tem vídeo|Tem vendas|Tem .* ou vendas/)
+ a.ok(x.reply.length<=390&&mod().safe(x.reply,p,x,valid))
+ p.thread.rows.push(out(x.reply),inc('Vou separar os dados.'))
+ a.ok(!mod().plan(p,{now}))
+ p.thread.rows.splice(-2)
+ p.thread.rows.push(out('Quantas unidades da extensiva você vendeu?'),inc('Vou olhar.'))
+ a.doesNotMatch(mod().plan(p,{now})?.reply||'',/\?/)
+ p.thread.rows.splice(-2)
+ p.thread.rows[1]=inc('Ainda não vendo a extensiva.')
+ a.doesNotMatch(mod().plan(p,{now})?.reply||'',/vendas da extensiva/)
+})
 test('checked detail allows only missing evidence, no asking twice',()=>{
  const p=fixture({}, {无同类视频:true})
  const x=mod().plan(p,{now});a.equal(x.step,'索取本人作品')

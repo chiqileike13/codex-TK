@@ -82,6 +82,17 @@ function lookupPage(shop,mode,n,old,hasFilters){
  }
  return result
 }
+function settle(read,wait,tab,q){
+ for(let i=0;i<12;i++){
+  const v=read()
+  if(v&&!v.busy&&v.tab===tab){
+   assert(!v.filtered&&v.q===q,'operator changed sample filters')
+   return v
+  }
+  wait(750)
+ }
+ throw Error('sample tab still loading')
+}
 function run(scopeFile,outFile){
  const c=require('./inbox.cjs'),sync=require('./panel-sync.cjs'),P=require('./panel-data.cjs'),R=require('./reliability.cjs')
  assert(/^cohort-[\w-]+-scope\.json$/.test(scopeFile)&&/^cohort-[\w-]+-sample-lookup\.json$/.test(outFile),'use a scoped output file')
@@ -105,7 +116,7 @@ function run(scopeFile,outFile){
   const start=call('check')
   assert(start&&!start.busy&&!start.q&&!start.filtered,'filter or operator active')
   tab=start.tab
-  if(tab!=='全部'){assert(call('tab','全部'));c.wait(2500)}
+  if(tab!=='全部'){assert(call('tab','全部'));c.wait(1300);settle(()=>call('check'),c.wait,'全部','')}
   for(const n of queue){
    if(sync.nearPatrol())break
    const pre=call('check')
@@ -127,15 +138,14 @@ function run(scopeFile,outFile){
  }finally{
   try{
    if(tab&&R.owns(lock)){
-    let s=call('check')
-    if(owned&&s?.q===owned&&s.tab==='全部'&&!s.busy){assert(call('query','',owned));c.wait(2600);s=call('check')}
-    assert(s&&!s.q&&!s.busy,'verify the sample search was cleared')
-    if(tab!=='全部'&&s.tab==='全部')assert(call('tab',tab))
+    const s=settle(()=>call('check'),c.wait,'全部',owned)
+    if(owned&&s.q===owned){assert(call('query','',owned));c.wait(1800);settle(()=>call('check'),c.wait,'全部','')}
+    if(tab!=='全部'){assert(call('tab',tab));c.wait(1000);settle(()=>call('check'),c.wait,tab,'')}
    }
   }finally{R.release(lock)}
  }
  return {checked,remaining:queue.length-checked,cached:Object.keys(done).length}
 }
-module.exports={pending,resolve,run,filtered}
+module.exports={pending,resolve,run,filtered,settle}
 if(require.main===module)console.log(run(process.argv[2],process.argv[3]))
 

@@ -88,8 +88,13 @@ function draw(){
   if(p.audit){
    const status=p.audit.status,mark=document.createElement('span')
    mark.textContent=status;mark.className='auditMark'+(status==='已过期'?' expired':'')
-   mark.dataset.tip=source(p);el.querySelector('b').append(mark)
-   if(!p.sku.length&&!p.active.length)el.querySelector('.tag').dataset.tip=source(p)
+   mark.dataset.tip=source(p)
+   if(!p.sku.length&&!p.active.length){
+    const tag=el.querySelector('.tag')
+    tag.textContent=status==='已过期'?'申请已过期':p.product||status
+    tag.dataset.tip=source(p)
+    if(status==='已过期')tag.classList.add('warn')
+   }else el.querySelector('b').append(mark)
   }
   el.querySelector('.next').dataset.tip=p.audit?source(p):'根据当款进度和已回读的对话整理'
  }
@@ -110,5 +115,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tip]'),was
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 document.addEventListener('toggle',e=>{if(e.target.matches('details[open]'))motion(e.target.lastElementChild)},true)
 addEventListener('resize',hide);addEventListener('scroll',hide,{passive:true})
+addEventListener('hashchange',()=>{const m=location.hash.slice(1);mode=Object.hasOwn(categories,m)?m:'';filter='全部';$('q').value='';draw()})
 $('q').oninput=draw;draw()
 </script></html>

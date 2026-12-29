@@ -47,3 +47,16 @@ test('two product proposals never convert a refusal or a bare request into creat
   assert.notEqual(t.型号,true)
  }
 })
+test('explicit application and a home building scene answer belong only to the invited ladder',()=>{
+ const s={sku:'BXG-3.8-B',stage:'待审核',application:'10'},E=require('./progress-evidence.cjs')
+ const r=[{side:'out',body:'Escada de inox de 3,8 m. https://anbiux-br.pages.dev/inox-38/'},
+  {side:'in',body:'Eu já solicitei amigo'},
+  {side:'out',body:'Em que situação você usaria a escada no vídeo?'},
+  {side:'in',body:'Tenho obras na minha casa que poderia usar pra ótimos conteúdos'}]
+ const check=rs=>E.correlate(rs,[s]).get(s).values
+ assert.equal(check(r).型号,true)
+ assert.equal(check(r).创意,true)
+ assert.equal(check(r.slice(0,3)).创意,undefined)
+ assert.notEqual(check([...r,{side:'in',body:'Quero a de 3,2 m'}]).型号,true)
+ assert.notEqual(check([...r.slice(0,3),{side:'in',body:'Não vou gravar na obra da minha casa'}]).创意,true)
+})

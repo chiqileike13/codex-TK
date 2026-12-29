@@ -83,6 +83,19 @@ module.exports.directRead=function(br,p,n,shop){
  br.visitChat(link.href)
  return br.poll(x=>safe(x)&&x.cid===cid&&x.top===n&&x.profile===n&&x.msgs?.length&&!x.selected?.some(y=>y!==n),15,'direct-timeout')
 }
+// Runs in the existing shop tab. A virtual list may move between the CLI's
+// selector check and its click. A fresh exact name lookup is navigation only.
+module.exports.selectExactRow=function selectExactRow(n,shop,doc,url){
+ if(doc.hidden||url.origin!=='https://seller-br.tiktok.com'||url.pathname!=='/affiliate/im'||
+  url.searchParams.get('shop_id')!==shop||!/^[a-zA-Z0-9._]{1,64}$/.test(n))return false
+ const input=doc.querySelector('input[placeholder="搜索用户"]'),draft=doc.querySelector('#imTextarea')
+ if(input?.value!==n||draft?.value!=='')return false
+ const hits=Array.from(doc.querySelectorAll('[class^="contactCard-"]'),e=>e.querySelector('[class^="uname-"]'))
+  .filter(e=>e?.innerText.trim()===n)
+ if(hits.length!==1||hits[0].closest('a,button,[contenteditable="true"]'))return false
+ hits[0].click()
+ return true
+}
 // Only use for selecting a conversation, never for input or send.
 module.exports.retryRead=function retryRead(open,restore){
  try{return retryOpen(open,restore)}catch(e){

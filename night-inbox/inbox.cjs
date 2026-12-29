@@ -232,7 +232,21 @@ function browser(cfg,existingOnly=false,metrics={}){
    page('input','--selector','input[placeholder="搜索用户"]','--text',name)
    const v=poll(x=>x.query===name&&x.rows.some(r=>r.name===name),12)
    const selector='.arco-list-item:nth-child('+(v.rows.findIndex(x=>x.name===name)+1)+') [class^="uname-"]'
-   if(!identity(v,name)){check(js('document.querySelector('+JSON.stringify(selector)+')?.innerText')===name,'row-moved');click(selector)}
+   if(!identity(v,name)){
+    try{
+     check(js('document.querySelector('+JSON.stringify(selector)+')?.innerText')===name,'row-moved')
+     click(selector)
+    }catch(e){
+     if(!byAccount||!['cli-page-click','row-moved'].includes(e.message))throw e
+     const w=get()
+     check(w.br&&w.visible&&w.shop===cfg.shop&&!w.draft&&w.query===name,'busy')
+     if(!identity(w,name)){
+      const ok=js('('+routing.selectExactRow.toString()+')('+JSON.stringify(name)+','+JSON.stringify(cfg.shop)+',document,new URL(location.href))')
+      check(ok===true,'row-moved')
+     }
+     metrics.exactRecoveries=(metrics.exactRecoveries||0)+1
+    }
+   }
    return ready(name)
   }
   if(!a.active&&!a.draft&&!a.query){click('.core-menu-item:nth-child(3)');a=poll(x=>x.active&&!x.query&&x.rows.length)}

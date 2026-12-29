@@ -227,7 +227,14 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  ;(report.reopens??=[]).push({at:new Date(),name:n,err,status:result.status})
  check(result.status===0,'store-reopen')
  }
- br.reconnect();focus()
+ const live=br.reconnect()
+ // A failed exact-handle search may still be in the filter after reconnect.
+ // cleanSearch only clears this session's own searches and never a draft.
+ if(followJobs.has(n)){
+  ;(report.metrics.followReadRetries??=[]).push({error:err,final:!!final,ownFilter:live.query===n})
+  if(live.br&&live.shop===cfg.shop&&live.query===n&&!live.draft)br.cleanSearch()
+ }
+ focus()
  if(err==='cli-page-click'&&roster.find(p=>p.n===n)?.detail){direct.add(n);report.metrics.directReads=(report.metrics.directReads||0)+1}
  else if(final){br.reset();wait(900)}})
  const since=Date.now()

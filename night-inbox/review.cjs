@@ -23,6 +23,30 @@ function rules(s,body){
  }
  return [...found.values()].slice(-4)
 }
+// A retrospective receipt does not create a draft, an approval or a reusable rule.
+function reconcileSent(s,id,entries,events,seen){
+ requireValue(text(id)&&Array.isArray(entries)&&entries.length&&Array.isArray(events)&&seen)
+ const handles=new Set(),receipts=new Set()
+ const rows=entries.map(({handle,receipt,topic,idea,direction,zh})=>{
+  requireValue([handle,receipt,topic,idea,direction,zh].every(text)&&/^[a-z0-9._]{1,64}$/.test(handle))
+  requireValue(!handles.has(handle)&&!receipts.has(receipt))
+  handles.add(handle);receipts.add(receipt)
+  const matches=events.filter(e=>e.id===receipt&&e.attempt)
+  requireValue(matches.length===1&&Object.hasOwn(seen,receipt))
+  const [e]=matches,v=seen[receipt]
+  requireValue(e.name===handle&&e.status==='sent'&&e.verified===true&&e.threadSynced===true&&text(e.reply)&&Number.isFinite(Date.parse(e.attempt)))
+  requireValue(v?.handle===handle&&v.status==='sent'&&v.reply===e.reply)
+  return {handle,receipt,topic,idea,direction,zh,pt:e.reply,at:e.attempt,status:'sent',match:''}
+ })
+ requireValue(!s.batches.some(b=>b.id!==id&&b.rows.some(r=>receipts.has(r.receipt))))
+ const prior=s.batches.filter(b=>b.id===id),batch={id,source:'规则内直接跟进',rows}
+ if(prior.length){
+  requireValue(prior.length===1&&JSON.stringify(prior[0])===JSON.stringify(batch))
+  return false
+ }
+ s.batches.push(batch)
+ return true
+}
 function apply(s,x){
  requireValue(text(x.batch))
  let b=s.batches.find(v=>v.id===x.batch)
@@ -115,7 +139,7 @@ function retireSafety(s,tracks){
  }
  return result
 }
-module.exports={apply,conflict,draftOnly,held,rules,load,retireLegacy,retireSafety}
+module.exports={apply,conflict,draftOnly,held,rules,load,reconcileSent,retireLegacy,retireSafety}
 if(require.main===module){
  if(process.argv[2]==='--list'){console.log(JSON.stringify(load().batches.filter(b=>b.rows.some(r=>['hold','draft'].includes(r.status)))));process.exit()}
  const payload=JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,''))

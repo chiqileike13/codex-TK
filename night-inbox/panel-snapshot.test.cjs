@@ -9,7 +9,7 @@ test('offline board reuses media, survives missing files, escapes text and prese
  const template='<script>let d;function render(){window.result=d} refresh();setInterval(refresh,8000)</script>'
  const data={inbox:{counts:[]},people:[{n:'test',samples:[{img:'/media/11'}],orders:[{img:'/media/11'},{img:'/media/12'}],value:'</script>$&'}]}
  snapshot(data,dir,template,dest)
- const html=fs.readFileSync(dest,'utf8'),ctx={window:{}}
+ const html=fs.readFileSync(dest,'utf8'),ctx={window:{},document:{getElementById:()=>({textContent:html.split('id="boardPayload">')[1].split('</script>')[0]})}}
  a.equal(html.split(Buffer.from('test-image').toString('base64')).length,2)
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInNewContext(m[1],ctx)
  const p=ctx.window.result.people[0]
@@ -20,3 +20,4 @@ test('offline board reuses media, survives missing files, escapes text and prese
  a.throws(()=>snapshot(data,dir,'broken',dest))
  a.equal(fs.readFileSync(dest,'utf8'),html)
 })
+

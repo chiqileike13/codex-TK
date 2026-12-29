@@ -10,10 +10,15 @@ function project(view,checks,now=Date.now()){
   const row=p.samples.find(s=>s.application===record.application&&s.stage===record.stage&&s.pid===record.pid&&s.sku===record.sku&&s.skuId===record.skuId)
   const track=p.tracks.find(t=>t.sku===record.sku&&t.pid===record.pid&&t.stage===record.stage)
   if(!row||!track)continue
-  const {n,at,application,pid,skuId,sku,title,stage,source}=record
-  deltas.push({n,sample:{n,at,application,pid,skuId,sku,title,stage,source},
-   track:{pid,sku,stage,checks:track.checks,incompatible:!!track.incompatible,deferred:!!track.deferred},
-   next:p.workflow?.sku===sku?p.workflow.type:undefined})
+  const {n,at,application,pid,skuId,sku,title,stage,source,expiresAt}=record
+  const recommended=!!(p.workflow?.sku===sku&&p.workflow.eligible&&track.recommended&&track.routes?.length&&
+   !track.deferred&&!track.incompatible&&!p.reviewHold&&!p.workflow.life&&!p.workflow.conflict&&
+   require('./official-policy.cjs').eligible(track))
+  const official=track.official&&{rate:track.official.rate,summary:track.official.summary}
+  deltas.push({n,sample:{n,at,application,pid,skuId,sku,title,stage,source,expiresAt},
+   track:{pid,sku,stage,checks:track.checks,incompatible:!!track.incompatible,deferred:!!track.deferred,
+    official,recommended,routes:track.routes||[]},
+   next:p.workflow?.sku===sku&&(recommended||!p.workflow.eligible)?p.workflow.type:undefined})
  }
  return deltas
 }

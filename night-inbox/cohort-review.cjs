@@ -91,7 +91,7 @@ function afterContact(original,p,record,seen,claim){
  if(p.samples.length&&!current.sku.some(t=>t.application===claim.application))return
  const sku=current.sku[0]
  return {...original,sku:current.sku,threadAt:current.threadAt,last:current.last,sourceAt:[current.last],
-  next:sku?current.next:'等待新进展',memo:(sku?sku.sku+' · ':'')+record.direction,latest:false,
+  next:sku?(current.next==='型号'?'等当款型号确认':current.next):'等待新进展',memo:(sku?sku.sku+' · ':'')+record.direction,latest:false,
   audit:{...original.audit,respondedAt:record.at,checkedAt:sku?claim.at:undefined}}
 }
 function load(file){

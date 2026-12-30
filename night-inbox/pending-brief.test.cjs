@@ -58,3 +58,15 @@ test('semantic routing ignores old order SKUs and checks all sent versions of th
  rows[1]=inc('Quero a de 3,8 m.')
  a.ok(!select().guide)
 })
+test('scheduled path sends one corrective reference in memory and suppresses replay',()=>{
+ const p=person(),rows=structuredClone(p.thread.rows)
+ const io=require('./patrol-sim.cjs').simulator({model:true,draftPolicy:null,people:[p],samples:p.samples,sampleAt:new Date().toISOString()})
+ const result=io.round([{n,rows}]),e=result.events[0]
+ a.equal(e?.status,'sent',e?.reason||e?.error||result.error)
+ a.equal(e.briefUrl,actual)
+ a.ok(e.verified&&e.threadSynced)
+ a.doesNotMatch(e.reply,/3,8|inox-38|\?/)
+ io.round([{n,rows}])
+ a.equal(io.metrics().clicks,1)
+ a.equal(io.metrics().calls,0)
+})

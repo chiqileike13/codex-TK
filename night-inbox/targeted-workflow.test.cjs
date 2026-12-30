@@ -99,7 +99,7 @@ test('explicit supplemental reference is bound to exactly one missing applicatio
  const s={a:prior}
  assert.ok(!S.prepare(p,s,{...d,application:'wrong'},now))
  assert.ok(S.prepare(p,s,d,now))
- const feedback='A pedido da supervisão, conferi seus vídeos.'
+ const feedback='A pedido da supervisão, conferi seu top (views/curtidas): 180/7.'
  p.thread.rows.push({side:'out',body:feedback})
  s.b={...prior,reply:feedback,at:new Date(now-1000).toISOString()}
  assert.ok(!S.prepare(p,s,d,now))

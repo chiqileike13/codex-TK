@@ -38,3 +38,13 @@ test('recover only one exact displayed contact in the confirmed store, never a d
  for(const bad of [{hidden:true},{draft:'typing'},{query:'test'},{rows:['test.one.more']},{rows:['test.one','test.one']},
   {url:'https://seller-br.tiktok.com/affiliate/im?shop_id=999'},{url:'https://example.invalid/affiliate/im?shop_id=100'}])a.equal(run(bad),0)
 })
+test('the empty inbox can open the exact row before the first chat composer mounts',()=>{
+ let clicks=0
+ const urls=new URL('https://seller-br.tiktok.com/affiliate/im?shop_id=100')
+ const doc={hidden:false,querySelector:q=>q.startsWith('input[')?{value:'test.one'}:null,
+  querySelectorAll:()=>[{querySelector:()=>({innerText:'test.one',closest:()=>null,click:()=>clicks++,getClientRects:()=>[{}]})}]}
+ a.equal(route.selectExactRow('test.one','100',doc,urls),true)
+ const busy={...doc,querySelector:q=>q.startsWith('input[')?{value:'test.one'}:q==='#imTextarea'?null:{}}
+ a.equal(route.selectExactRow('test.one','100',busy,urls),false)
+ a.equal(clicks,1)
+})

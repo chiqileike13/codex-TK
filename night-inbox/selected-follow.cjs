@@ -34,7 +34,8 @@ function prepare(p,state,d,now=Date.now()){
  if(!prior||!matches(last.body,prior.reply)||!(now>=Date.parse(prior.at))||rows.filter(r=>r.side==='out'&&matches(r.body||'',prior.reply)).length!==1&&!separateAcks(rows,sent,prior,d))return
  if(rows.at(-2)?.side!=='in'){
   const penultimate=rows.at(-2)?.body
-  if(!separate||!penultimate||rows.at(-3)?.side!=='in'||prior.intent?.part!=='follow:'+R.digest([p.n,penultimate])||
+  const display=d.priorDisplay||penultimate
+  if(!separate||!penultimate||!matches(display,penultimate)||rows.at(-3)?.side!=='in'||prior.intent?.part!=='follow:'+R.digest([p.n,display])||
      prior.intent.draftHash!==R.digest(prior.reply)||sent[1]?.[1]?.reply!==penultimate||
      !/taxa estimada de publicação|views\/curtidas|views\/likes/i.test(prior.reply))return
  }

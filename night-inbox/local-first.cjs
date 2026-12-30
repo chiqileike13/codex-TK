@@ -38,6 +38,8 @@ function route(m,{prior,step,guide,flow={},history=[],blocked=false,held=false,a
   if(/^(?:ola tudo bem\? gostaria muito de fazer a parceria. mas |infelizmente )?(?:eu )?nao tenho (?:um )?macbook[.! ]*$/.test(t)&&!/ipad/.test([...history,...m].map(z=>fold(z.body)).join(' ')))
    return draft('无Mac转问iPad','Temos também uma capa rosa com brilho para iPad. Você usa um iPad de 10ª geração de 10,9″ ou um iPad A16 de 11″?','也有粉色闪粉壳。你有第十代10.9英寸或A16 11英寸iPad吗？')
   const known=fold([...history,...m].filter(z=>z.side==='in').map(z=>z.body).join(' '))
+  if(/^(?:eu )?so tenho (?:um )?iphone[.! ]*$/.test(t)&&/macbook neo|a3404/.test(prev)&&/nao tenho (?:um )?ipad/.test(known)&&!/(?:tenho|comprei|consigo) (?:um )?(?:macbook|ipad)/.test(known.replace(/nao tenho (?:um )?(?:ipad|macbook)/g,'')))
+   return draft('两类设备均不匹配','Obrigada por me avisar! 😊 A capa de iPad e o kit para MacBook Neo não servem no iPhone. Vamos manter contato para uma próxima oportunidade com um produto compatível.','谢谢你告诉我！iPad 壳和 MacBook Neo 套装都不适用于 iPhone。以后有适合的产品，我们再联系。')
   if(!/novidade|oportunidade/.test(prev)&&/^(?:tenho apenas smartphone,? infelizmente|tbm n tenho ipad\. so um not normal e um iphone|infelizmente nao tenho)[.! ():\-]*$/.test(t)&&/ipad/.test(prev)&&/macbook|neo/.test(sent)&&/nao tenho (?:um )?macbook|apenas smartphone/.test(known)&&!/a3404|a16|10ª|tenho (?:um )?ipad|tenho (?:um )?macbook/.test(known.replace(/nao tenho (?:um )?(?:ipad|macbook)/g,'')))
    return draft('两类设备均不匹配','Obrigada por confirmar! Vamos manter o contato para quando surgir uma novidade compatível com seus aparelhos 😊','谢谢确认，等有适配设备的新品再联系。')
  }

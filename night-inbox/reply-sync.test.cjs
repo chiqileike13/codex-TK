@@ -1,5 +1,23 @@
 const {test}=require('node:test'),a=require('node:assert/strict'),{merge,sync}=require('./reply-sync.cjs'),fs=require('fs'),path=require('path'),os=require('os')
 const msg=(side,body)=>({side,body}),input=msg('in','oi'),out=msg('out','olá')
+test('a fully rendered pending sample card can fill an empty tail only with the same verified conversation',()=>{
+ const prefix=[msg('out','Qual é a sua ideia?'),msg('in','Vou gravar um vídeo.')]
+ const blank=msg('in','免费样品申请\n待审核\n免费样品\n-\n赚')
+ const card={...msg('in','免费样品申请\n待审核\n免费样品\nProduto teste\nPadrão\nR$ 149,00\n赚 R$ 7,45\n同意\n拒绝'),pics:['https://example.org/test.jpg']}
+ const notice=msg('system','商品已添加到橱窗')
+ const old={full:true,rows:[notice,...prefix,blank]},live=[...prefix,card]
+ const joined=merge(old,live,true)
+ a.deepEqual(joined,{full:true,rows:[notice,...live]})
+ a.deepEqual(merge(joined,live,true),joined)
+ a.equal(old.rows.at(-1),blank)
+ for(const [snapshot,now,full] of [
+  [old,live,false],[old,[...live,card],true],[old,[...prefix,{...card,pics:[]}],true],
+  [old,[...prefix,{...card,body:card.body.replace('待审核','已拒绝')}],true],
+  [old,[prefix[0],msg('in','Outra ideia'),card],true],
+  [{full:true,rows:[...prefix,{...card,body:card.body.replace('teste','outro')} ]},live,true],
+  [{full:true,rows:[prefix[0],blank]},[prefix[0],card],true]
+ ])a.throws(()=>merge(snapshot,now,full),/gap/)
+})
 test('refresh timestamps on uniquely aligned chat even when a system card disappears',()=>{
  const one=msg('in','Tenho uma pergunta'),two=msg('out','Qual modelo de iPad?')
  const old={full:true,rows:[{...one,time:'昨天 10:37 PM'},msg('system','商品已添加到橱窗'),{...two,time:'5:24 AM'}]}

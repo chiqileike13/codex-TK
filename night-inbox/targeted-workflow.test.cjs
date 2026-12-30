@@ -150,3 +150,15 @@ test('live reply can compare two verified inox requests and include only the one
  p.thread.rows.push({side:'in',body:'Quero a escada de 3,8 m'})
  assert.ok(!guard(p,t.sku,url,[],proof))
 })
+test('final live duplicate check is bound to the actual guide track, even if a different size is primary',()=>{
+ const {p,t}=fixture(),old={...t,id:'primary',sku:'BXG-3.8-B'}
+ const seen=require('./manual.cjs').referenceBlocked
+ const url=G.urls.find(x=>x.endsWith('/'+G.key(t.sku)+'/')),rows=[p.thread.rows[0]]
+ p.tracks.unshift(old)
+ assert.equal(seen(p,t.id,url,rows),false)
+ assert.equal(seen(p,old.id,url,rows),true)
+ assert.equal(seen(p,'unknown',url,rows),true)
+ assert.equal(seen(p,t.id,url,[...rows,{side:'out',body:url}]),true)
+ assert.equal(seen(p,undefined,url,[{side:'out',body:url}]),true)
+ assert.equal(seen(p,undefined,url,rows),false)
+})

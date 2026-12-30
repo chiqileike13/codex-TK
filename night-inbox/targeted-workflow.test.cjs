@@ -106,6 +106,12 @@ test('explicit supplemental reference is bound to exactly one missing applicatio
  s.b.intent={part:'follow:'+digest([n,prior.reply]),draftHash:digest(feedback)}
  const job=S.prepare(p,s,d,now)
  assert.ok(job)
+ const display='Example shop\n'+prior.reply
+ s.b.intent.part='follow:'+digest([n,display])
+ assert.ok(!S.prepare(p,s,d,now))
+ assert.ok(S.prepare(p,s,{...d,priorDisplay:display},now))
+ assert.ok(!S.prepare(p,s,{...d,priorDisplay:'other'},now))
+ s.b.intent.part='follow:'+digest([n,prior.reply])
  x.application='4444444444444444444'
  assert.ok(!S.recheck(p,job,s,now))
  x.application=d.application

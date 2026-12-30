@@ -76,7 +76,7 @@ function attach(people,db,seen,now=Date.now(),locks=new Set()){
    // Never clear a refusal, a product mismatch or a conflict based on inference.
    const turn=source.proof?.[k]?.[1]
    const completed=['创意','双向交流'].includes(k)&&value===true&&v[k]===false&&
-    turn===rows.findLastIndex(r=>r.side==='in')&&source.proof[k][0]===turn&&
+    rows[turn]?.side==='in'&&
     require('./workflow-view.cjs').platformTime(rows[turn]?.time,p.thread?.at)>Date.parse(record.at)&&!record.audit?.sceneReview
    if(k==='暂停或冲突'||['意愿','型号'].includes(k)&&value===false||v[k]==null||completed){v[k]=value;inferred.push(k)}
   }

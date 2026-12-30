@@ -7,12 +7,12 @@ const reference=u=>/^\/chat-media\/[0-9a-f]{64}$/.test(u)?u:'/chat-media/'+id(u)
 const dest=(dir,u)=>path.join(dir,reference(u).slice(12))
 const cached=(dir,u)=>fs.statSync(dest(dir,u),{throwIfNoEntry:false})?.size>=50
 const local=u=>cached(root,u)?reference(u):u
-async function save(u,{dir=root,fetch=globalThis.fetch}={}){
+async function save(u,{dir=root,fetch=globalThis.fetch,timeout=8500}={}){
  if(!allowed(u))return false
  if(cached(dir,u))return true
  let tmp
  try{
- const res=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(8500)})
+ const res=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(timeout)})
  if(!res.ok||!/^image\/(jpeg|png|webp|gif|avif)\b/i.test(res.headers.get('content-type'))||+res.headers.get('content-length')>10000000){await res.body?.cancel();return false}
  const chunks=[]
  let size=0
@@ -28,7 +28,7 @@ async function save(u,{dir=root,fetch=globalThis.fetch}={}){
  fs.writeFileSync(tmp,bytes)
  fs.renameSync(tmp,file)
  return true
- }catch{return false}finally{if(tmp)fs.rmSync(tmp,{force:true})}
+ }catch{return false}finally{if(tmp)try{fs.rmSync(tmp,{force:true})}catch{}}
 }
 const valid=n=>/^[-\w.]{1,64}$/.test(n)&&!/^\.{1,2}$/.test(n)
 const pending=(base,n)=>path.join(base,'chat-media-retry',n+'.json')
@@ -65,17 +65,17 @@ function gaps(base,rows){
  return {sources,meta:{missing:sources.length,unresolved,key}}
 }
 let scheduled=false
-function enqueue(n,rows,base=engine){
+function enqueue(n,rows,base=engine,schedule=true){
  if(!valid(n))throw Error('invalid-media-account')
  const file=pending(base,n)
  const {meta}=gaps(base,rows)
- if(!meta.missing&&!meta.unresolved){fs.rmSync(file,{force:true});return meta}
+ if(!meta.missing&&!meta.unresolved){if(fs.existsSync(file))fs.rmSync(file,{force:true});return meta}
  fs.mkdirSync(path.dirname(file),{recursive:true})
  const prev=fs.existsSync(file)?read(file):null
  const same=prev?.key===meta.key
  const next={...meta,attempts:same?prev.attempts:0,due:same?prev.due:0}
  atomic(file,next)
- if(base===engine&&meta.missing&&next.due<=Date.now()&&!scheduled){
+ if(schedule&&base===engine&&meta.missing&&next.due<=Date.now()&&!scheduled){
   scheduled=true
   setImmediate(()=>{scheduled=false;drain().catch(()=>console.warn('chat-media-retry-pending'))})
  }
@@ -88,6 +88,7 @@ function drain(opts={}){
  return active
 }
 async function processQueue({engine:base=engine,fetch,names,limit=12,now=Date.now()}){
+ const deadline=names?Infinity:Date.now()+12000
  const dir=path.join(base,'chat-media'),folder=path.join(base,'chat-media-retry')
  const targets=names||(!fs.existsSync(folder)?[]:fs.readdirSync(folder).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)))
  const result={attempted:0,saved:0,missing:0,unresolved:0,errors:0}
@@ -96,7 +97,7 @@ async function processQueue({engine:base=engine,fetch,names,limit=12,now=Date.no
   if(!valid(n)){result.errors++;continue}
   try{
    const file=pending(base,n),prev=fs.existsSync(file)?read(file):null
-   if(!names&&(!prev?.missing||prev.due>now))continue
+   if(!names&&(!prev?.missing||prev.due>now)){result.unresolved+=prev?.unresolved||0;continue}
    const thread=path.join(base,'threads',n+'.json')
    const load=()=>{
     const t=read(thread)
@@ -104,7 +105,7 @@ async function processQueue({engine:base=engine,fetch,names,limit=12,now=Date.no
     return gaps(base,t.rows)
    }
    const {sources,meta}=load()
-   if(names)enqueue(n,read(thread).rows,base)
+   if(names)enqueue(n,read(thread).rows,base,false)
    accounts.push({file,load,meta,prev})
    jobs.push(...sources)
    if(!names&&jobs.length>=limit)break
@@ -112,10 +113,10 @@ async function processQueue({engine:base=engine,fetch,names,limit=12,now=Date.no
  }
  const queue=[...new Set(jobs)].slice(0,names?Infinity:limit)
  async function worker(){
-  while(queue.length){
+  while(queue.length&&Date.now()<deadline){
    const u=queue.shift()
    result.attempted++
-   if(await save(u,{dir,fetch}))result.saved++
+   if(await save(u,{dir,fetch,timeout:Math.max(1,Math.min(8500,deadline-Date.now()))}))result.saved++
   }
  }
  await Promise.all([worker(),worker(),worker()])

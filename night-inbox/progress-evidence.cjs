@@ -19,11 +19,16 @@ const shortYes=t=>/^(?:si+m+|pode si+m+|otima ideia)[\s!.,\p{Extended_Pictograph
 const ladderScene=t=>/\b(?:(?:lixar|lixando|lixamento|pintar|pintando|pintura)\b.{0,55}\b(?:paredes?|cantos?|teto|portas?|muros?)|(?:diy|faca voce mesmo)\b.{0,48}\bpint\w+|mezanino|churrasqueira|instala\w+\b.{0,55}\b(?:(?:varios|diferentes|diversos) (?:locais|ambientes)|(?:locais|ambientes) diferentes))\b/.test(t)
 const creatorIdea=(t,ladder,asked=false)=>{
  if(/(?:geralmente|costumo|gravo bastante|ja gravei|normalmente)/.test(t))return false
- if(ladder&&ladderScene(t)&&(asked&&!/\b(?:ja|trabalho com|sou|fiz|gravei|lixei|pintei)\b/.test(t)||/\b(?:vou|pretendo|quero|farei|pensei|posso|ideia|mostraria|gravaria)\b/.test(t)))return true
+ if(ladder&&ladderScene(t)&&!/\b(?:comprar|vender|ja gravei|ja lixei|ja pintei)\b/.test(t)){
+  if(asked&&!/\b(?:ja|trabalho com|sou|fiz|gravei|lixei|pintei)\b/.test(t))return true
+  if(/\b(?:vou|pretendo|quero|farei|pensei|posso|ideia|mostraria|gravaria|tenho .{0,24}(?:trabalhos?|servicos?) (?:para|pra) fazer)\b/.test(t)&&
+    (film(t)||/\b(?:lixar|pintar|pintando|lixando|usar|usando|instala\w*)\b/.test(t)))return true
+ }
  return film(t)&&(physical(t)||scene(t))&&/\b(?:vou|pretendo|quero|faria|farei|faco|gravo|gravaria|mostraria|mostro|posso|pensei|ideia|corte|mostrar|gravando|fazer)\b/.test(t)
 }
 const aluminium=t=>/\b(?:prefiro|quero|escolhi|melhor|preferencia)\b.{0,28}\baluminio\b|\baluminio (?:e |seria )?(?:bem |muito )?melhor\b/.test(t)
-const inoxQuestion=t=>/\binox(?:idavel)?\b/.test(t)&&/\b(?:serve|funciona|pode ser|tudo bem|adequad[oa]|atende|de acordo|aceita|confirma)\b/.test(t)&&t.split('?').length===2&&!/\b(?:ou|ja vendeu|ja gravou|link|aluminio)\b/.test(t)
+const inoxQuestion=t=>/\binox(?:idavel)?\b/.test(t)&&/\b(?:serve|funciona|pode ser|tudo bem|adequad[oa]|atende|de acordo|aceita|confirma)\b/.test(t)&&t.split('?').length===2&&!/\b(?:ou|ja vendeu|ja gravou|link)\b|\binox\b.*\baluminio\b/.test(t)
+const materialYes=t=>/^(?:(?:pode |serve |funciona |aceito )?si+m+|pode ser|confirmo|aceito|serve|funciona|estou de acordo)[\s!.,\p{Extended_Pictographic}\uFE0F]*$/u.test(t)
 const inoxChoice=t=>/\b(?:aceito|quero|pode ser|prefiro|confirmo|topo|estou de acordo com)\b.{0,28}\binox(?:idavel)?\b|\binox(?:idavel)? (?:serve|funciona|pode ser|me atende|esta otimo)\b/.test(t)
 const risk=t=>/\b(?:telhado|em cima da casa|ultimo degrau|subir (?:na laje|no muro)|escalar (?:o muro|o telhado)|teste de peso|aguentar meu peso|limpar o ventilador|trabalho em altura)\b/.test(t.replace(/(?:sem|nao (?:vou|precisa|pretendo)) (?:precisar )?(?:de )?subir(?: (?:na escada|no telhado))?/g,''))
 const accepted=t=>/\b(?:adorei|gostei|amei) (?:a |essa |da |dessa )(?:ideia|sugestao)\b|\b(?:comeco a gravar seguindo|fica combinado)\b|\b(?:farei|faco|vou fazer|vou gravar|gravo|posso fazer|faria|vamos fazer|vou mostrar|vou seguir|seguirei|pode deixar)\b.{0,35}\b(?:assim|isso|dessa (?:forma|maneira)|desse jeito|conforme|roteiro|sugestao|ideia|como (?:voces|voce)|do jeito)\b|^(?:otim[oa]|perfeito|sim+|combinado|adorei|claro|topo|fechado|pode ser)[\s!,.]*(?:\s*(?:otima ideia|adorei a ideia|farei|vou fazer|faco|combinado|perfeito|sim+|claro|topo|pode ser|pode deixar)\b|[!. ]*$)/.test(t)
@@ -72,7 +77,13 @@ function correlate(rows,products){
    const targets=dims.map(size=>findTarget('escada '+size+(/carbono/.test(body)?' carbono':/inox/.test(body)?' inox':''),products))
    if(targets.every(Boolean)&&sizes(choice).sort().join()===dims.sort().join()&&/\be\b/.test(choice)&&!/\b(?:ou|nao)\b|\?/.test(choice))joint={targets,i}
   }
-  const resolved=findTarget(t,products)
+  let resolved=findTarget(t,products)
+  if(r.side==='out'&&focus?.sku.startsWith('BXG-')&&resolved===null&&body.includes('?')){
+   // A shop clarification can contrast an existing order with the size
+   // just chosen by the creator. Only keep the latter when named explicitly.
+   const choice=body.match(/\ba de (\d[.m]\d0?)\s*m? que (?:voce|vc) quer\b.{0,45}\baluminio\b/)
+   if(choice&&findTarget('escada '+choice[1],products)===focus)resolved=focus
+  }
   if(r.side==='in'&&focus&&family(focus.sku)==='ladder'&&resolved!==focus&&/\b(?:prefiro|escolhi|solicitei|pedi|quero|optei)\b.{0,26}\b\d[.m]\d/.test(body)&&!/\?|nao/.test(body)){
    const rec=bySku.get(focus)
    if(rec.values.型号||rec.values.创意){rec.values.型号=false;rec.proof.型号=[i,i];delete rec.values.创意;delete rec.proof.创意}
@@ -126,7 +137,7 @@ function correlate(rows,products){
   if(safety?.focus===focus&&rec.values.暂停或冲突&&/^(?:ok\b|combinado\b|entendi\b|sim\b|pode deixar\b|perfeito\b)/.test(answer)){
    delete rec.values.暂停或冲突;delete rec.proof.暂停或冲突;safety=null
   }
-  if(rec.materialPending&&!/\b(?:ou|aluminio)\b/.test(answer)&&(inoxChoice(answer)||metal?.focus===focus&&(shortYes(answer)||accepted(answer)))){
+  if(rec.materialPending&&!/\b(?:ou|aluminio)\b/.test(answer)&&(inoxChoice(answer)||metal?.focus===focus&&materialYes(answer))){
    delete rec.materialPending
    mark('型号',true,metal?.i??i)
   }
@@ -191,4 +202,4 @@ function answered(tracks,reply){
  }
  return false
 }
-module.exports={commerce,correlate,findTarget,answered}
+module.exports={commerce,correlate,findTarget,answered,inoxQuestion}

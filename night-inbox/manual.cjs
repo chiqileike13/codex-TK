@@ -385,8 +385,12 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const greeting=!application&&respondAll&&!selection&&!fee&&cfg.draftPolicy!=='offline'&&snapshot.extra.full&&!ext.repeatedRisk(m)&&(sticker?'😊💛':ack.closing(m))
  if(fee||mode==='selected'||greeting){
  const selected=selection?.get(n)
- if(fee)r.policyIds=[30]
- const draft=fee?{id:selected?selected.id:k,reply:fee,reason:'规则30A · 婉拒固定费，仅按销售佣金合作'}:selected||{id:k,reply:greeting,reason:'已核本轮来信，简短回应',reviewedPhoto:sticker&&!last.platformId?sr.digest(last.pics[0].split('?')[0]):null}
+ if(fee){
+  r.policyIds=[30]
+  r.policyRule=fee===ext.feeTexts.platform?'30B':'30A'
+  if(r.policyRule==='30B')r.replyZh='目前我们只按 TikTok Shop 的销售佣金合作，不通过平台外付款。如果你接受这种方式，我们很愿意继续沟通。'
+ }
+ const draft=fee?{id:selected?selected.id:k,reply:fee,reason:r.policyRule==='30B'?'规则30B · 仅支持 TikTok Shop 平台内销售佣金结算':'规则30A · 婉拒固定费，仅按销售佣金合作'}:selected||{id:k,reply:greeting,reason:'已核本轮来信，简短回应',reviewedPhoto:sticker&&!last.platformId?sr.digest(last.pics[0].split('?')[0]):null}
  if(draft.boundary&&!holdReasons.has(n)){r.status='changed';r.reason='冲突状态已变化';continue}
  if(held(n,m)){r.status='held';continue}
  if(state[k]?.status==='sent'){r.status='seen';r.reason='同条已有发送回执';continue}

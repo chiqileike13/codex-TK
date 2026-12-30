@@ -66,7 +66,8 @@ function classify(p,receipts=[],now=Date.now()){
  if(shelf)p.showcase.at=new Date(shelf-3*hours).toISOString().slice(0,16).replace('T',' ')+' (GMT-3)'
  else if(p.showcase?.at&&/day|昨天|今天/i.test(p.showcase.at))p.showcase.at='日期待核'
  for(const t of tracks)if(noPad&&/^IPAD/.test(t.sku))t.incompatible=true
- const turnType=stage==='未回复'&&safety.feeReply(rows)?'规则30 · 仅按销售佣金合作':type
+ const fee=stage==='未回复'&&safety.feeReply(rows)
+ const turnType=fee===safety.feeTexts.platform?'规则30B · 仅平台内佣金结算':fee?'规则30 · 仅按销售佣金合作':type
  p.workflow={stage,type:turnType,waiting,life,conflict,due,sku:type==='确认首选款'?'':focus?.sku,eligible:!!yes.length,declined:!!rejected,reminded}
  if(p.creative){if(reminded)p.creative.reminder='已跟进，不再催';else if(due)p.creative.reminder='可补问一次';else if(p.creative.reminder==='可补问一次')delete p.creative.reminder}
  for(const t of tracks)t.stale=due&&focus===t

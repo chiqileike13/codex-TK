@@ -6,7 +6,7 @@ foreach ($module in 'incremental.cjs','patrol-continuity.cjs','im-start.cjs','of
 }
 # Local diagnostics only. Never open the shop or create a patrol checkpoint.
 if($Mode -eq 'CheckRules'){
- $tests=@('creator-policy-24','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','follow-search','application-claim','pending-list','sample-invite','sample-lookup','selected-follow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
+ $tests=@('creator-policy-24','settlement','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','follow-search','application-claim','pending-list','sample-invite','sample-lookup','selected-follow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
  & $Node --test --test-concurrency=2 @tests
  exit $LASTEXITCODE
 }

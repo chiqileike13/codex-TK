@@ -43,9 +43,9 @@ function prepare(p,state,d,now=Date.now()){
   if(!valid(d.reply)||guard.unsafeReply(d.reply)||!N.mayRequest(p,d.reply)||require('./reply-lite.cjs').reinvite(d.reply))return
   let guide,step
   if(d.kind==='brief'){
-   if(!t||t!==target||t.checks['当款 Brief']||!G.key(t.sku))return
+   if(!t||t!==target||t.materialPending||t.checks['当款 Brief']||!G.key(t.sku))return
    const slug=G.key(t.sku),url=G.urls.find(u=>u.endsWith('/'+slug+'/'))
-   if(!url||out.some(s=>s.includes('/'+slug+'/')||s.includes('/'+slug+'-b/')))return
+   if(!url||out.some(s=>G.hasBrief(s,t.sku)))return
    // Only a corrective reference is allowed while an earlier question is open.
    if(!t.checks.型号适配||p.workflow.waiting){
     const size=t.sku.split('-')[1]?.replace('.',',')

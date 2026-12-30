@@ -8,8 +8,9 @@ function assess(rows,skus){
  const out=rows.filter(x=>x.side==='out').map(x=>x.body||'').join('\n')
  const ins=rows.filter(x=>x.side==='in').map(x=>x.body||'').filter(x=>!/^免费样品|^商品已添加/.test(x))
  const text=norm(ins.join('\n')),last=norm(ins.at(-1))
- const url=keys.length===1?guides.urls.find(x=>x.endsWith('/'+keys[0]+'/')):null
- const seen=body=>keys.length===1&&skus.some(s=>guides.hasBrief(body,s))
+ const unique=keys.length===1&&skus.every(s=>guides.key(s)===keys[0])
+ const url=unique?guides.urls.find(x=>x.endsWith('/'+keys[0]+'/')):null
+ const seen=body=>unique&&guides.hasBrief(body,skus[0])
  const brief=seen(out)
  const asked=/ja (?:vendeu|divulgou|gravou|trabalhou|fez video|promoveu)|experiencia com/.test(norm(out))
  const first=/nunca (?:vendi|divulguei|gravei|fiz|trabalhei)|primeira vez|ainda nao (?:vendi|divulguei|gravei)/.test(text)
@@ -22,7 +23,7 @@ function assess(rows,skus){
  const creativeAt=rows.findLastIndex(x=>x.side==='out'&&/gravar|mostrar|film|roteiro|video|brief|curte essa ideia|como voce faria|ideias pra/.test(norm(x.body)))
  const response=briefAt>=0&&creativeAt>=0&&rows.slice(Math.max(briefAt,creativeAt)+1).some(x=>x.side==='in'&&!/nao quero|nao consigo|nao posso|nao gostei/.test(norm(x.body))&&/\bsim\b|topo|gostei|adorei|vou |posso gravar|pretendo|mostraria|faria|boa ideia/.test(norm(x.body)))
  const waiting=creativeAt>=0&&/\?/.test(rows[creativeAt].body)&&!rows.slice(creativeAt+1).some(x=>x.side==='in')
- const stage=blocked?'暂停联系':photo?'图片待核':!rows.length?'补聊天记录':waiting&&!asked&&!first&&!link?'等创意回复':asked&&!first&&!prior&&!link?'等带货经历回复':!family||keys.length!==1&&!brief?'核对商品':link&&/escada|ipad|macbook|capa|video|link/.test(text)&&rows.some(x=>x.side==='out')?'作品待人工核对':link?'核对商品':prior?'索取同类作品':first&&response&&brief?'创意待审核':asked&&!first?'等带货经历回复':!brief?'补 Brief':!idea?'交流拍法':'询问同类经历'
+ const stage=blocked?'暂停联系':photo?'图片待核':!rows.length?'补聊天记录':waiting&&!asked&&!first&&!link?'等创意回复':asked&&!first&&!prior&&!link?'等带货经历回复':!family||!unique?'核对商品':link&&/escada|ipad|macbook|capa|video|link/.test(text)&&rows.some(x=>x.side==='out')?'作品待人工核对':link?'核对商品':prior?'索取同类作品':first&&response&&brief?'创意待审核':asked&&!first?'等带货经历回复':!brief?'补 Brief':!idea?'交流拍法':'询问同类经历'
  return {stage,response,brief,asked,first,prior,idea,link,family,url}
 }
 function draft(f){

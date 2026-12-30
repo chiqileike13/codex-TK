@@ -56,6 +56,13 @@ function allowReference(current,sku,url,prior=[],proof){
  if(sample.length!==1)return false
  return ![...prior,...current.thread.rows.filter(x=>x.side==='out').map(x=>x.body)].some(x=>guides.hasBrief(x,sku)||String(x).includes('/'+guides.key(sku)+'-b/'))
 }
+function referenceBlocked(current,trackId,url,rows){
+ const bound=trackId?current?.tracks?.filter(t=>t.id===trackId):null
+ const sku=bound?.[0]?.sku
+ if(!guides.urls.includes(url)||trackId&&(bound?.length!==1||!guides.hasBrief(url,sku)))return true
+ return rows.some(r=>r.side==='out'&&(r.body?.includes(url)||guides.hasBrief(r.body,sku)))
+}
+module.exports.referenceBlocked=referenceBlocked
 module.exports.allowReference=allowReference
 module.exports.execute=execute
 // Never feed a reviewed follow-up into the normal inbox or scheduled queue.
@@ -438,7 +445,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  selectedGuide=draft.guide
  }
  if(draft.step)r.progressStep=draft.step
- r.status='queued';jobs.push({r,n,k,sig,item:{mayInvite:false},evidence,guide:selectedGuide,expected:sr.plan(cfg,n,a,"1",draft.reviewedPhoto),remember,quick:{action:'reply',reply:draft.reply,reason:draft.reason}})
+ r.status='queued';jobs.push({r,n,k,sig,item:{mayInvite:false},evidence,current,guide:selectedGuide,expected:sr.plan(cfg,n,a,"1",draft.reviewedPhoto),remember,quick:{action:'reply',reply:draft.reply,reason:draft.reason}})
  continue
  }
  const canReview=(!state[k]||['manual','video'].includes(state[k].status))&&snapshot.extra.full
@@ -666,7 +673,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   return settled
  })
  check(!a.draft,'busy');r.beforeSend=audit.snap(a,n)
- if(!same(a)){r.status='changed';r.reason='发前内容变化，重新判断';continue}if(guide&&pt!==ans.reply&&a.msgs.some(z=>z.side==='out'&&(z.body.includes(guide.url)||group[i].quick?.track&&guides.hasBrief(z.body,next.target(current)?.sku)))){r.status='changed';r.reason='该版本已发送，重新核对';continue}if((!group[i].quick||pt.length>24)&&a.msgs.some(z=>z.side==='out'&&z.body.includes(pt))){r.status='seen';r.reason='已发过相同文案，避免重复';continue}
+ if(!same(a)){r.status='changed';r.reason='发前内容变化，重新判断';continue}if(guide&&pt!==ans.reply&&referenceBlocked(current,group[i].quick?.track,guide.url,a.msgs)){r.status='changed';r.reason='该版本已发送，重新核对';continue}if((!group[i].quick||pt.length>24)&&a.msgs.some(z=>z.side==='out'&&z.body.includes(pt))){r.status='seen';r.reason='已发过相同文案，避免重复';continue}
  br.input(pt);const w=br.poll(x=>!same(x)||x.draft===pt&&x.enabled,6,'button-not-ready')
  check(same(w)&&w.enabled&&w.draft===pt,'input-guard')
  const approvalLock=f('review.json.lock')

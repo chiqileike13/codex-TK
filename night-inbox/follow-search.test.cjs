@@ -52,3 +52,10 @@ test('the empty inbox can open the exact row before the first chat composer moun
  a.equal(route.selectExactRow('test.one','100',busy,urls),false)
  a.equal(clicks,2)
 })
+test('one read-only refresh recovers a blank header only for our own exact follow-up selection',()=>{
+ const z={visible:true,shop:'100',br:true,query:'test.one',selected:['test.one'],url:'/affiliate/im',profile:'test.one',top:'',msgs:[{side:'out'}],draft:'',can:true,button:1}
+ const ok=(d,done=false)=>route.retryMissingHeader({...z,...d},'test.one','100',done)
+ a.equal(ok({}),true)
+ a.equal(ok({},true),false)
+ for(const d of [{profile:'other'},{draft:'unsent'},{top:'another'},{top:'test.one'},{query:''},{selected:[]},{cid:'ref'},{shop:'101'},{fail:true},{msgs:[{side:'in'}]},{visible:false}])a.equal(ok(d),false)
+})

@@ -55,7 +55,7 @@ function canAsk(p,t,f){
  return !msgs(p).some(r=>r.side==='in'?r.image||r.pics?.length||/https?:|tiktok\.com|\[图片/i.test(r.body):
   /(?:mand|envi|compartilh|pass|mostr).{0,50}(?:link|print|video seu|seu video|resultado|exemplo)|(?:ja|tem|teria|possui).{0,35}(?:video|vendeu|venda|divulgou|gravou).{0,60}\?|quant[oa]s? (?:pedidos|vendas)|melhor video|mais curtidas|outro produto.{0,45}\?/i.test(fold(r.body)))
 }
-function official(p,t,now,exampleId,spotlight){
+function official(p,t,now,exampleId,spotlight,verifiedPair){
  const f=facts(p,t,now)
  if(!f)return
  const out=fold(msgs(p).filter(r=>r.side==='out').map(r=>r.body).join(' '))
@@ -76,6 +76,23 @@ function official(p,t,now,exampleId,spotlight){
  const join=(...s)=>s.filter(Boolean).join(' ')
  // Explicit review of one visible commerce card. Preserve "incomplete" for
  // all ranking decisions, and do not use this to request evidence again.
+ // A named follow-up may cite the two verified examples that are actually
+ // visible. Do not infer a third rank or absence of ladder work from a partial list.
+ if(verifiedPair!=null){
+  if(exampleId!=null||spotlight!=null||!Array.isArray(verifiedPair)||verifiedPair.length!==2||
+    f.complete||items.length!==2||!other||notice||p.workflow?.waiting||p.workflow?.reminded||
+    t.routes.length||t.recommended||t.values.已核作品||t.values.已核最佳视频||t.values.已核战绩||
+    p.works?.length||p.salesShots?.length||family(t)!=='梯子'||f.related.length||
+    msgs(p).some(r=>r.side==='in'?/https?:|tiktok\.com/.test(r.body)||(!/^免费样品申请/.test(r.body)&&(r.pics?.length||r.image)):
+       /outro produto|outro video|qualquer video|melhor video|mais curtidas|destaque|conf[ei]ri seu top/.test(fold(r.body))))return
+  if(!items.every((v,i)=>v.id===verifiedPair[i]&&v.commerceRank===i+1&&!out.includes(v.id)&&
+    v.pt&&/^[\p{L}’ -]{1,40}$/u.test(v.pt)&&[v.plays,v.likeCount].every(n=>Number.isSafeInteger(n)&&n>=0)))return
+  const body=join('A pedido da supervisão, conferi dois vídeos seus no TikTok Shop (views/curtidas):',
+   ...items.map(v=>v.pt+' '+fmt(v.plays)+'/'+fmt(v.likeCount)+' '+v.url),
+   'Como é sua primeira vez com escadas, pode mandar um vídeo seu de outro produto que teve boa repercussão?')
+  if(body.length>390)return
+  return say('反馈两条已核作品并补本人作品',body,{track:t.id,official:true,officialChecked:false,urls:items.map(v=>v.url),verifiedPair})
+ }
  if(spotlight!=null){
   const {id,note:comment}=spotlight,v=items.find(x=>x.id===id)
   if(exampleId!=null||f.complete||notice||p.workflow?.waiting||p.workflow?.reminded||!v||items.length!==1||
@@ -129,7 +146,7 @@ function official(p,t,now,exampleId,spotlight){
  const step=question&&reply.endsWith(question)?(extension?'补同类成交数据':other?'索取本人作品':'询问同类经历'):feedback?'反馈官方电商数据':'提醒预计发布率'
  return say(step,reply,{track:t.id,official:true,officialChecked:f.complete,urls:feedback?items.map(v=>v.url):[],notice:!!rateText&&reply.includes('Taxa estimada'),finishFeedback:!!(feedback&&(notice&&!reply.includes('Taxa estimada')||question&&!reply.endsWith(question)))})
 }
-function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={}){
+function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight,verifiedPair}={}){
  const pool=available(p)
  if(!pool.length)return
  const rows=msgs(p),outs=rows.filter(r=>r.side==='out').map(r=>r.body).concat(guideHistory)
@@ -164,14 +181,14 @@ function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={
  }
  if(askIdea)return next('交流拍法','Em que cena você gostaria de mostrar '+product+' no vídeo?')
  if(!c.实质双向交流&&!asked(/(?:parceria|interesse|topa).{0,55}\?/))return next('确认合作','Ainda tem interesse em fazer a parceria com '+product+'?')
- return official(p,t,now,exampleId,spotlight)
+ return official(p,t,now,exampleId,spotlight,verifiedPair)
 }
 
 function safe(text,p,action,valid,now=Date.now()){
  if(!action?.official||text!==action.reply||text.length>390||!/^[a-z0-9_.]{1,64}$/i.test(p.n))return false
  const t=target(p)
  if(t?.id!==action.track||!t)return false
- const canonical=official(p,t,now,action.exampleId,action.spotlight)
+ const canonical=official(p,t,now,action.exampleId,action.spotlight,action.verifiedPair)
  if(!canonical||canonical.reply!==text)return false
  let plain=text
  for(const url of canonical.urls)plain=plain.replace(url,'obra')

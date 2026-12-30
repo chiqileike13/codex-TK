@@ -51,7 +51,7 @@ function classify(p,receipts=[],now=Date.now()){
  const wait=!inbound&&!conflict&&!receipts.includes(p.n)&&last?.side==='out'&&!!body.trim()&&!/^(免费样品|合作计划|https?:\/\/\S+$)/.test(body)&&!p.thread.failed
  const noPad=noDevice
  const latest=rows.findLastIndex(r=>r.side==='in')
- const asks=rows.slice(latest+1).filter(r=>r.side==='out'&&/\?|me avisa|me mande/i.test(r.body))
+ const asks=rows.slice(latest+1).filter(r=>r.side==='out'&&/\?|me avisa|me mande/i.test((r.body||'').replace(/^(?:oi|olá)[!, ]+tudo bem,? e voc[eê]\?\s*/i,'')))
  const first=asks[0],at=platformTime(first?.time,p.thread?.at)
  const rejected=!yes.length&&!active&&!inbound&&open.length>0&&(p.approval?.decision==='B'||p.profile?.caseReview?.priority==='暂缓推荐'||open.every(t=>t.values?.意愿===false||t.values?.已核作品===true&&t.values?.已核战绩===true&&!t.routes?.length&&t.checks?.['当款 Brief']&&t.checks?.具体拍法))
  const confirmed=active&&p.sampleFollow?.sku===active.sku&&(p.sampleFollow.due||p.sampleFollow.stage==='已跟进签收')

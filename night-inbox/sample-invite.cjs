@@ -81,7 +81,9 @@ function intent(p,{selected=false,prior=[]}={}){
  const ins=rows.filter(r=>r.side==='in'),texts=ins.map(r=>fold(r.body))
  const turn=rows.slice(rows.findLastIndex(r=>r.side==='out')+1).filter(r=>!shelf(r))
  const s=fold(texts.join(' ')),recent=fold(turn.map(r=>r.body).join(' '))
- if(!shop.length||!ins.length||stop.test(s)||paid.test(s))return
+ // A background in a named review is not itself a proposal to climb onto it.
+ const checked=selected?texts.map(t=>t.replace(/^eu iria fazer o video (?:em frente|enfrente) ao portao,? ?(?:a )?onde tem o telhado do portao[.! ]*$/,'gravar em frente ao portao')).join(' '):s
+ if(!shop.length||!ins.length||stop.test(checked)||paid.test(s))return
  const offer=fold(shop.join(' '))
  const hasLadder=/\bescadas?\b/.test(offer),hasIpad=/\bipad\b/.test(offer),hasMac=/\bmacbook\b/.test(offer)
  const category=hasLadder&&!hasIpad&&!hasMac?'ladder':!hasLadder&&hasIpad&&!hasMac?'ipad':!hasLadder&&!hasIpad&&hasMac?'mac':null

@@ -46,7 +46,8 @@ function prepare(p,state,d,now=Date.now()){
  if(!open.length||p.workflow.waiting&&(d.kind!=='brief'||/\?|me avisa|me mande/i.test(d.reply)))return
  let action
  if(d.kind==='official'){
-  action=N.plan(p,{now,exampleId:d.exampleId,spotlight:d.spotlight})
+  action=N.plan(p,{now,exampleId:d.exampleId,spotlight:d.spotlight,verifiedPair:d.verifiedPair})
+  if(d.verifiedPair!=null&&!action?.verifiedPair)return
   if(d.exampleId!=null&&action?.exampleId!==d.exampleId)return
   if(d.spotlight!=null&&(!action?.spotlight||!valid(d.spotlight.note)))return
   if(!t||action?.track!==t.id||!action.official||!N.safe(action.reply,p,action,valid,now))return

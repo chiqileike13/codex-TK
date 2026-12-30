@@ -47,7 +47,7 @@ test('pending material only asks about inox once without a guide',()=>{
 })
 test('semantic routing ignores old order SKUs and checks all sent versions of the pending SKU',()=>{
  const p=person(),track=p.tracks[0],rows=p.thread.rows
- const select=(sent=[],t=track)=>G.forTurn(rows,['BXG-3.8-A',t.sku],sent,{track:t,pending:1,applied:true})
+ const select=(sent=[],t=track)=>G.forTurn(rows,['BXG-3.8-A',t.sku],sent,{track:t,pending:1,applied:true,current:p})
  a.equal(select().guide?.url,actual)
  a.equal(select().flow.url,actual)
  a.ok(!select([actual]).guide)

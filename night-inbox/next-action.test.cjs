@@ -16,6 +16,17 @@ test('status answer advances to exact Brief even after a prior question',()=>{
  const x=mod().plan(p,{now,status:'Vi o pedido em análise.'})
  a.match(x.reply,/em análise/);a.ok(g.safe(g.attach(x.reply,x.guide,valid),x.guide,valid));a.ok(x.guide.url.endsWith('/inox-38/'))
 })
+test('reviewed product names allow the standalone term 3D, not arbitrary numbers',()=>{
+ const p=fixture()
+ const v=p.creatorDetail.videos[0]
+ v.checkedType={n,pt:'bico de impressora 3D'}
+ a.ok(mod().facts(p,p.tracks[0],now).complete)
+ a.match(mod().plan(p,{now}).reply,/impressora 3D/)
+ for(const label of ['impressora 13D','bico 43','3Dispositivo','modelo3D']){
+  v.checkedType.pt=label
+  a.ok(!mod().facts(p,p.tracks[0],now).complete)
+ }
+})
 test('official top three and low rate: bounded, only exact creator URLs, no repeat',()=>{
  const p=fixture();p.tracks[0].routes=['账号达标']
  const x=mod().plan(p,{now})

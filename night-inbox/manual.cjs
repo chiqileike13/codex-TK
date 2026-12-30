@@ -35,8 +35,22 @@ const sr=require('./reliability.cjs')
 const next=require('./next-action.cjs')
 const invite=require('./sample-invite.cjs')
 const audit=require('./audit.cjs'),tools=require('./patrol-tools.cjs')
-function allowReference(current,sku,url,prior=[]){
- const t=current&&next.target(current)
+function allowReference(current,sku,url,prior=[],proof){
+ let t=current&&next.target(current)
+ if(proof?.application){
+  // An explicit comparison answers a new inbound only. No preferred SKU is inferred.
+  const pool=next.available(current),pending=current.samples.filter(s=>s.stage==='待审核')
+  const last=current.thread.rows.filter(x=>['in','out'].includes(x.side)).at(-1)
+  const pair=['3.2','3.8']
+  if(t||last?.side!=='in'||!last.body||/\d[.,m]\d|alum[ií]nio|carbono|cancel/i.test(last.body)||
+     pending.length!==2||pool.length!==2||new Set(pending.map(s=>s.application)).size!==2||
+     !/[?]/.test(proof.reply)||!/inox/i.test(proof.reply)||!pair.every(size=>proof.reply.includes(size.replace('.',',')+' m')&&
+       pool.some(v=>v.sku.startsWith('BXG-'+size+'-')&&!v.materialPending&&v.expiresAt>Date.now()&&
+        pending.some(s=>s.n===current.n&&s.sku===v.sku&&s.pid===v.pid&&s.skuId&&/^\d{15,23}$/.test(s.application)))))return false
+  const missing=pool.filter(v=>!v.checks['当款 Brief'])
+  if(missing.length!==1||!pending.some(s=>s.application===proof.application&&s.sku===sku))return false
+  t=missing[0]
+ }
  if(!t||t.sku!==sku||t.materialPending||t.checks['当款 Brief']||!guides.urls.includes(url)||!guides.hasBrief(url,sku))return false
  const sample=(current.samples||[]).filter(x=>x.sku===sku&&x.pid===t.pid&&x.stage==='待审核'&&x.application&&(!x.n||x.n===current.n))
  if(sample.length!==1)return false
@@ -420,7 +434,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const sku=draft.sku
  const url=draft.guide.url
  const allowed=guides.key(sku)&&guides.urls.includes(url)&&url.endsWith('/'+guides.key(sku)+'/')
- if(!allowed||!allowReference(current,sku,url,guideHistory.get(n))){r.status='manual';r.reason='当款Brief需复核或已发';continue}
+ if(!allowed||!allowReference(current,sku,url,guideHistory.get(n),draft)){r.status='manual';r.reason='当款Brief需复核或已发';continue}
  selectedGuide=draft.guide
  }
  if(draft.step)r.progressStep=draft.step

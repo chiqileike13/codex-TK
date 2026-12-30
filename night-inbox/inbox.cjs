@@ -243,8 +243,16 @@ function browser(cfg,existingOnly=false,metrics={}){
    }
    if(a.active){click('.core-menu-item:nth-child(1)');poll(x=>!x.active,6,'filter')}
    page('input','--selector','input[placeholder="搜索用户"]','--text',name)
-   if(byAccount)wait(1250)
-   const v=poll(x=>x.query===name&&x.rows.some(r=>r.name===name),12)
+   // The unread and search results share a recycled list. A newly mounted
+   // empty room can show the right name before its row handles clicks.
+   let since,ordinal
+   const v=poll(x=>{
+    const pos=x.rows.findIndex(r=>r.name===name)
+    if(x.query!==name||pos<0||x.draft||!x.br||x.shop!==cfg.shop||!x.visible||x.rows.filter(r=>r.name===name).length!==1){since=undefined;return false}
+    if(!byAccount||identity(x,name))return true
+    if(since==null||pos!==ordinal){since=Date.now();ordinal=pos}
+    return Date.now()-since>=(x.can?1000:2700)
+   },12)
    const selector='.arco-list-item:nth-child('+(v.rows.findIndex(x=>x.name===name)+1)+') [class^="uname-"]'
    if(!identity(v,name)){
     try{

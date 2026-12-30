@@ -34,13 +34,29 @@ function fixedQuote(rows){
  })
 }
 const feeTexts=Object.freeze({
+ platform:'No momento, trabalhamos apenas com comissão sobre as vendas pelo TikTok Shop. Não fazemos pagamentos por fora da plataforma. Se esse formato funcionar para você, ficaremos felizes em conversar.',
  showcase:"Agradeço pela proposta! 😊 No momento, trabalhamos com comissão sobre as vendas, sem taxa fixa para inclusão na vitrine. Caso tenha interesse nesse formato, será um prazer conversar sobre a parceria!",
  general:'Agradeço pela proposta! 😊 No momento, trabalhamos com comissão sobre as vendas, sem pagamento de cachê ou taxa fixa. Caso tenha interesse nesse formato, será um prazer conversar sobre a parceria!'
 })
+// 30B: require a payment intent AND an external channel in this unanswered turn.
+// A Pix mention, a withdrawal, or a dispute about an existing balance isn't an offer.
+function outsideSettlement(t){
+ const money=/\b(?:pagamento[s]?|pag(?:a|am|ar|aria[m]?|ariam|to|uem)|pago|receb(?:o|er|emos|em)|acert(?:o|ar|am)|comiss(?:ao|oes)|repasse[s]?|remuneracao|cache|transferencia|transferir|deposito|depositar)\b/
+ const outside=/\b(?:por fora|fora (?:d[ao]|dessa) (?:plataforma|tik\s*tok|app|aplicativo|shop)|off-?line|extra[ -]?plataforma|(?:via|por|pelo|pelo meu|em|no|com) pix|pix direto|direto (?:na (?:minha )?conta|pra mim|para mim))\b/
+ const zhMoney=/结算|结款|付款|支付|打款|转账|汇款|付钱|收款|佣金/
+ const zhOutside=/线下|私下|平台[以之]?外|站外|场外|绕过平台|不走平台|pix/i
+ return (money.test(t)&&outside.test(t))||(zhMoney.test(t)&&zhOutside.test(t))
+}
+function settlementException(t,turn){
+ if(turn.some(x=>x.pics?.length||/https?:|www\.|@|(?:\d[ ().+-]*){9,}/i.test(x.body)))return true
+ if(/\b(?:nao|nunca|nem|sem|pare|chega|desist[oi]|cancele|recuso|pendente[s]?|atras\w*|recebi|pagaram|paguei|devem|deve[m]? me|cade|faltou|estorno|reembols\w*|devolu\w*|divida|saldo|saque|sacar|frete|compra[s]?|comprar|pedido[s]?|amostra[s]?|produto[s]?|chave|cpf|cnpj|telefone|whats(?:app)?|zap|fraude|golpe)\b/.test(t))return true
+ return /(?:不(?!走平台)|别再|停止|拒绝|免打扰|从未|未收到|退款|退货|争议|欠款|拖欠|逾期|到账|到帐|没收到|已付|订单|运费|买家|购买|提现|收款码|手机号|身份证|银行卡)/.test(t)
+}
 function feeReply(rows){
  const turn=rows.slice(rows.findLastIndex(x=>x.side==='out')+1).filter(x=>x.side==='in')
  const t=turn.map(x=>fold(x.body)).join(' ')
  if(!t||turn.some(x=>x.image)||repeatedRisk(rows)||/\b(?:nao (?:me |quero )(?:mande|envie|chame|contato|receber)|parem? de (?:mandar|enviar)|nao tenho interesse|nao entre em contato|nao me contate)\b/.test(t))return
+ if(outsideSettlement(t))return settlementException(t,turn)?undefined:feeTexts.platform
  if(/\b(?:sem (?:taxa fixa|cache|valor fixo)|(?:nao|nunca|nem) (?:cobro|trabalho com|exijo|preciso de|tenho|quero|peco|aceito) (?:um |uma )?(?:cache|taxa fixa|valor fixo|pagamento fixo|publi paga))\b/.test(t))return
  if(/\b(?:limpar|limpei|limpeza|apagar|apaguei|excluir|exclui|zerar) (?:[od]o? )?cache\b|\bcache (?:ja )?(?:foi pago|esta pago|pendente|em atraso)|\b(?:ainda )?nao recebi (?:o |meu )?cache\b/.test(t))return
  const explicit=/\b(?:cache|taxa fixa|valor fixo|pagamento fixo|publi paga|parceria paga|parceria remunerada)\b/.test(t)

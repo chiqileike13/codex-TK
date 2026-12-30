@@ -1,0 +1,45 @@
+'use strict'
+const {test}=require('node:test'), assert=require('node:assert/strict')
+const {digest}=require('./reliability.cjs'),G=require('./creator-guide.cjs'),S=require('./selected-follow.cjs'),I=require('./sample-invite.cjs')
+function fixture(){
+ const n='sample_actor',sku='BXG-3.2-B',now=Date.now()
+ const prior={handle:n,reply:'😊💛',status:'sent',at:new Date(now-1000).toISOString(),intent:{thread:'t1',id:'second',inbound:'in2',draftHash:digest('😊💛')}}
+ const state={a:{...prior,at:new Date(now-86400000).toISOString(),intent:{...prior.intent,id:'first',inbound:'in1'}},b:prior}
+ const rows=[{side:'out',body:'Escada de 3,8 m. '+G.urls.find(u=>u.endsWith('/inox-38/'))},{side:'in',body:'Obrigada'},{side:'out',body:'😊💛'},{side:'in',body:'Pedi a de 3,2 m'},{side:'out',body:'😊💛'}]
+ const t={sku,pid:'p',stage:'待审核',id:'s',expiresAt:now+500000,checks:{当款待审核:true,无冲突或暂停:true,实质双向交流:true,型号适配:true,'当款 Brief':false,具体拍法:true},values:{},routes:[]}
+ const p={n,thread:{n,full:true,rows},tracks:[t],samples:[{pid:'p',sku,application:'a',stage:'待审核'}],workflow:{}}
+ const d={kind:'brief',sku,reason:'当款参考',reply:'Aqui vai o guia da escada de inox de 3,2 m.'}
+ return {n,now,p,t,prior,state,d}
+}
+test('two identical acknowledgements from distinct verified inbound turns still permit a single missing reference',()=>{
+ const {p,state,d,now}=fixture()
+ const x=S.prepare(p,state,d,now)
+ assert.ok(x?.action.guide)
+ assert.ok(S.recheck(p,x,state,now))
+ for(const bad of [{...state,a:undefined},{...state,a:{...state.a,intent:state.b.intent}},{...state,b:{...state.b,status:'uncertain'}}])assert.ok(!S.prepare(p,bad,d,now))
+ p.thread.rows.push({side:'in',body:'Ok'})
+ assert.ok(!S.recheck(p,x,state,now))
+})
+test('targeted guidance recognizes accepted shooting proposals and sample requests without interpreting items as orders',()=>{
+ for(const body of ['Adoraria, gravaria ao lado de uma árvore','Eu iria fazer o vídeo na frente do portão','Me envia uma amostra grátis e eu divulgo a escada']){
+  const {p,n,now}=fixture()
+  p.samples=[];p.tracks=[];p.thread.rows=[{side:'out',body:'Que tal mostrar a escada?'},{side:'in',body},{side:'out',body:'Gostei da ideia!'}]
+  const lookup={n,tab:'全部',at:new Date(now-4000).toISOString(),loaded:true,empty:true,candidates:0,hit:false}
+  const a=I.action(p,lookup,now,{selected:true})
+  assert.equal(a?.sampleStep,'first')
+  assert.ok(!I.action(p,lookup,now,{selected:true,prior:[a.reply]}))
+  assert.ok(!I.action(p,{...lookup,loaded:false},now,{selected:true}))
+  p.thread.rows.splice(2,0,{side:'in',body:'Já fiz o pedido.'})
+  assert.ok(!I.action(p,lookup,now,{selected:true}))
+ }
+})
+test('manual delivery guard validates the current product and prior variants',()=>{
+ const {t,p}=fixture(),url=G.urls.find(x=>x.endsWith('/'+G.key(t.sku)+'/'))
+ const guard=require('./manual.cjs').allowReference
+ assert.ok(guard(p,t.sku,url,[]))
+ assert.ok(!guard(p,t.sku,url,[url.slice(0,-1)+'-b/']))
+ assert.ok(!guard(p,'BXG-3.8-B',G.urls.find(x=>x.endsWith('/inox-38/')),[]))
+ t.materialPending=true
+ assert.ok(!guard(p,t.sku,url,[]))
+})
+

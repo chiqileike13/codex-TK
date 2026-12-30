@@ -144,8 +144,8 @@ function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={
  const c=t.checks,product=label(t),base=status||'Obrigada por avisar! A supervisão avalia os pedidos de amostra.'
  const next=(step,body,guide)=>say(step,base+' '+body,{track:t.id,guide})
  if(t.materialPending){
-  if(asked(/(?=.*\binox(?:idavel)?\b)(?=.*\b(?:serve|funciona|pode ser|tudo bem|adequad[oa]|atende|de acordo|aceita|confirma)\b).*\?/))return
-  return next('核对材质','A escada do seu pedido é de aço inox. Esse material serve para você?')
+  if(prev.some(E.inoxQuestion))return
+  return say('核对材质','A escada do seu pedido é de aço inox. Esse material serve para você?',{track:t.id})
  }
  const reference=G.pendingReference(p,t,rows)
  if(!c.型号适配&&!reference){
@@ -200,7 +200,9 @@ function progressTurn(p,m){
  const s=fold(turn.map(r=>r.body).join(' '))
  if(/[?@<>]|https?:|(?:^| )(?:mas|nao|se |so |quanto|qual|como faco|pode me|quando|demora|porque|cade|onde|sera|que dia|prazo|duvida|ainda|aprov|cancel|problema|estoque|convite|errad|recebi|chegou|outro|outra|trocar|preco|valor|pix|cach[eê]|pago|cobr|reais|fixo|comiss|vendas|vend[ei]|link|pedido de ajuda|altura|telhado|degrau|perigo|endereco|depois|obrigad|aguard)/.test(s))return
  if(G.pendingReference(p,t,m))return 'partnership'
+ if(t.materialPending&&t.proof?.materialPending?.[1]>=p.thread.rows.length-turn.length)return 'material'
  const fresh=k=>t.inferred?.includes(k)&&t.proof?.[k]?.[1]>=p.thread.rows.length-turn.length
+ if(fresh('型号')&&t.checks.型号适配&&E.inoxQuestion(fold(p.thread.rows[t.proof.型号[0]]?.body||'')))return 'confirmed'
  if(fresh('型号')&&/^(?:(?:eu |ja )?(?:tenho|uso|prefiro|escolhi|pedi|solicitei|quero|meu|e |o |a )|(?:ipad|macbook|a3404|a16|\d[,.]\d))/.test(s)&&s.length<85)return 'confirmed'
  if(fresh('创意')&&t.checks.具体拍法&&/^(?:(?:eu |ja |sim[,!. ]+)*(?:solicitei|pedi|vou |quero |pretendo |pensei |adorei |gostei |posso mostrar|farei |otima ideia))/.test(s))return 'idea'
 }
@@ -241,6 +243,7 @@ function choose(p,m,{applicationCard=false,fresh=false,guideHistory=[],now=Date.
  }
  const status=type==='status'?fresh&&!!target(p)&&p.tracks.filter(t=>t.stage==='待审核').length===1?'Vi seu pedido em análise pela supervisão.':'Ainda não consigo confirmar a situação do pedido.':type==='idea'?'Gostei da ideia! 😊':type==='confirmed'?'Obrigada por confirmar!':type==='partnership'?'Que bom que topa a parceria! 😊':''
  const x=plan(p,{now,status,guideHistory})
+ if(type==='material'&&!x)return {action:'skip',reason:'已问过当款不锈钢材质是否合适，等待确认'}
  if(x&&!x.official)return x
  if(x&&type!=='status')return x
  return {...say('接续申请',status||'Obrigada por avisar! A supervisão avalia os pedidos de amostra. 😊'),track:target(p)?.id}

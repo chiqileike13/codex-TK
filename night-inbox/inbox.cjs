@@ -219,7 +219,7 @@ function browser(cfg,existingOnly=false,metrics={}){
    return stable&&(!turns.some(m=>m.side==='out'&&/https?:/.test(m.body))||Date.now()-start>=1800)
   },12,'chat-not-ready')
  }
- function open(name,byAccount=false){
+ function open(name,byAccount=false,refreshed=false){
   // Follow-ups are usually absent from the unanswered list. Only search for the
   // exact requested handle and never take over an operator's active search.
   let a=get()
@@ -277,7 +277,22 @@ function browser(cfg,existingOnly=false,metrics={}){
      metrics.exactRecoveries=(metrics.exactRecoveries||0)+1
     }
    }
-   return ready(name)
+   const chosen=ready(name)
+   if(byAccount&&routing.retryMissingHeader(chosen,name,cfg.shop,refreshed)){
+    // A recycled chat can lose the header even while the correct sidebar is
+    // present. Restore the shop page once, then require both identities again.
+    check(only.has(name)&&routing.retryMissingHeader(get(),name,cfg.shop,false),'profile-not-ready')
+    cleanSearch()
+    const before=get()
+    check(before.br&&before.visible&&before.shop===cfg.shop&&!before.cid&&!before.query&&!before.draft&&!before.fail&&
+     (!before.top||before.top===name)&&(!before.profile||before.profile===name)&&!before.selected.some(s=>s!==name),'busy')
+    page('visit','--url','https://seller-br.tiktok.com/affiliate/im?shop_id='+encodeURIComponent(cfg.shop)+'&shop_region=BR','--wait-until','domcontentloaded','--timeout','17000')
+    poll(x=>x.menu&&x.br&&x.shop===cfg.shop&&x.visible&&!x.query&&!x.draft&&!x.cid,18,'profile-not-ready')
+    metrics.headerResets=(metrics.headerResets||0)+1
+    wait(1600)
+    return open(name,true,true)
+   }
+   return chosen
   }
   if(!a.active&&!a.draft&&!a.query){click('.core-menu-item:nth-child(3)');a=poll(x=>x.active&&!x.query&&x.rows.length)}
   check(a.active&&!a.query&&!a.draft,'list-changed')

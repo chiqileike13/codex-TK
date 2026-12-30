@@ -126,3 +126,7 @@ module.exports.readOrder=function readOrder(previous){
  const rank=x=>x.unread?2:missed.has(x.name)?1:0
  return (a,b)=>rank(b)-rank(a)
 }
+module.exports.retryMissingHeader=function retryMissingHeader(a,n,shop,done){
+ return !!(!done&&a.br&&a.visible&&a.shop===shop&&a.url==='/affiliate/im'&&!a.cid&&!a.draft&&!a.fail&&
+  a.query===n&&a.selected?.length===1&&a.selected[0]===n&&a.profile===n&&!a.top&&a.can&&a.button===1&&a.msgs?.at(-1)?.side==='out')
+}

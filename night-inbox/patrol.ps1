@@ -1,12 +1,12 @@
 param([string]$Node,[ValidateSet('Install','Dry','ReviewOnly','CheckRules')][string]$Mode='Dry')
 $ErrorActionPreference='Stop'
 # Verify shared read/recovery and dispatch modules before taking the patrol lock.
-foreach ($module in 'incremental.cjs','patrol-continuity.cjs','im-start.cjs','offline-stage.cjs','manual.cjs','reliability.cjs','review.cjs','creator-policy-24.cjs','workflow-view.cjs','inbox-ack.cjs','progress-sweep.cjs','progress-evidence.cjs','product-track.cjs','next-action.cjs','local-first.cjs','official-policy.cjs','creator-guide.cjs','routing.cjs','application-claim.cjs','pending-list.cjs','sample-invite.cjs','sample-lookup.cjs','selected-follow.cjs') {
+foreach ($module in 'incremental.cjs','patrol-continuity.cjs','im-start.cjs','offline-stage.cjs','manual.cjs','reliability.cjs','review.cjs','creator-policy-24.cjs','workflow-view.cjs','inbox-ack.cjs','progress-sweep.cjs','progress-evidence.cjs','product-track.cjs','next-action.cjs','local-first.cjs','official-policy.cjs','creator-guide.cjs','routing.cjs','application-claim.cjs','pending-list.cjs','sample-invite.cjs','sample-lookup.cjs','selected-follow.cjs','chat-media.cjs','reply-sync.cjs','creative-flow.cjs') {
  if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $module) -PathType Leaf)) { throw "Missing $module" }
 }
 # Local diagnostics only. Never open the shop or create a patrol checkpoint.
 if($Mode -eq 'CheckRules'){
- $tests=@('creator-policy-24','settlement','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','follow-search','application-claim','pending-list','sample-invite','sample-lookup','selected-follow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
+ $tests=@('creator-policy-24','settlement','manual','workflow-view','im-start','patrol-resume','patrol-continuity','reliability','reply-sync','autoflow','next-action','product-track','progress-review','official-policy','local-first','offline-stage','follow-search','application-claim','pending-list','sample-invite','sample-lookup','selected-follow','chat-media','creator-guide','creative-flow','targeted-workflow') | ForEach-Object { Join-Path $PSScriptRoot ($_+'.test.cjs') }
  & $Node --test --test-concurrency=2 @tests
  exit $LASTEXITCODE
 }
@@ -51,6 +51,9 @@ if($Mode -eq 'Install' -and $result -in @(-1073741510,-1073740791,-1073741801,-1
 }
 # Always reconcile local receipts after the last attempt, even on a partial patrol.
 if($Mode -eq 'Install'){
+ # Retry only due media. No inbox replay or second sender on a download failure.
+ & $Node (Join-Path $PSScriptRoot 'chat-media.cjs') --pending
+ if($LASTEXITCODE -ne 0 -and $result -eq 0){$result=2}
  & $Node $review --scheduled
  if($LASTEXITCODE -ne 0 -and $result -eq 0){$result=2}
 }

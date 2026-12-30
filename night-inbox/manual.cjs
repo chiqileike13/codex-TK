@@ -35,6 +35,14 @@ const sr=require('./reliability.cjs')
 const next=require('./next-action.cjs')
 const invite=require('./sample-invite.cjs')
 const audit=require('./audit.cjs'),tools=require('./patrol-tools.cjs')
+function allowReference(current,sku,url,prior=[]){
+ const t=current&&next.target(current)
+ if(!t||t.sku!==sku||t.materialPending||t.checks['当款 Brief']||!guides.urls.includes(url)||!guides.hasBrief(url,sku))return false
+ const sample=(current.samples||[]).filter(x=>x.sku===sku&&x.pid===t.pid&&x.stage==='待审核'&&x.application&&(!x.n||x.n===current.n))
+ if(sample.length!==1)return false
+ return ![...prior,...current.thread.rows.filter(x=>x.side==='out').map(x=>x.body)].some(x=>guides.hasBrief(x,sku)||String(x).includes('/'+guides.key(sku)+'-b/'))
+}
+module.exports.allowReference=allowReference
 module.exports.execute=execute
 // Never feed a reviewed follow-up into the normal inbox or scheduled queue.
 // The caller supplies the exact prior receipt and the message/product anchor.
@@ -412,7 +420,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const sku=draft.sku
  const url=draft.guide.url
  const allowed=guides.key(sku)&&guides.urls.includes(url)&&url.endsWith('/'+guides.key(sku)+'/')
- if(!allowed||!sampleSkus.get(n)?.includes(sku)||guideHistory.get(n)?.some(x=>x.includes(url))||m.some(x=>x.body?.includes(url))){r.status='manual';r.reason='当款Brief需复核或已发';continue}
+ if(!allowed||!allowReference(current,sku,url,guideHistory.get(n))){r.status='manual';r.reason='当款Brief需复核或已发';continue}
  selectedGuide=draft.guide
  }
  if(draft.step)r.progressStep=draft.step
@@ -427,7 +435,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  }
  if(canReview&&current&&request?.ack&&!held(n,m)){
   const quick=request.ack
-  if(quick.guide&&guideHistory.get(n)?.some(x=>x.includes(quick.guide.url))){r.status='changed';r.reason='同款 Brief 已有回执，重新核实';continue}
+  if(quick.guide&&guideHistory.get(n)?.some(x=>x.includes(quick.guide.url)||track&&guides.hasBrief(x,track.sku))){r.status='changed';r.reason='同款 Brief 已有回执，重新核实';continue}
   r.dispatch='local';r.status='queued';r.applied=true;r.claimVerified=quick.verified.sku;r.replyZh=quick.zh
   jobs.push({r,n,k,sig,item:{mayInvite:false},current,evidence,expected:sr.plan(cfg,n,a),remember,quick,guide:quick.guide,claimProof:request.lookup})
   continue
@@ -487,15 +495,13 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  if(track)item.guidance.push('仅跟进当前款 '+track.sku+'。'+(item.officialChecked?'官方电商榜已核，程序按缺口处理作品和战绩。':'官方详情未核全，先完成当前流程。')+'不自行索取视频或战绩。')
  if(progress.length)item.guidance.push('各款已确认事项，不跨款沿用、不再询问。'+progress.map(t=>t.sku+' '+Object.keys(t.checks).filter(k=>t.checks[k]&&k!=='无冲突或暂停').join('、')+(t.routes.length?'，已达标，不补问作品和销量':'')).join('；'))
  if(respondAll)item.guidance.push('按店铺上一次回复之后整段来信判断，末尾橱窗或表情不能覆盖之前的业务问题。答完无需额外发送表情。没有新问题也简短回应，可只用两个友好表情。明确拒联不发。')
- let guide
+ const history=freshThread?.rows||[]
+ let guide,flow={stage:'待核'}
  try{
- const file=/^[a-zA-Z0-9._]{1,64}$/.test(n)&&f('threads/'+n+'.json')
- const prior=file&&fs.existsSync(file)?read(file).rows.filter(z=>z.side==='out').map(z=>z.body):[]
- guide=guides.select(m,sampleSkus.get(n)||[],prior.concat(guideHistory.get(n)||[]))
+  const choice=guides.forTurn(m,sampleSkus.get(n)||[],guideHistory.get(n)||[],{applied:item.applied,track,history,pending:progress.length,current})
+  flow=choice.flow
+  if(snapshot.extra.full)guide=choice.guide
  }catch{r.guideError='history-unavailable'}
- let history=[];if(/^[a-zA-Z0-9._]{1,64}$/.test(n)&&fs.existsSync(f('threads/'+n+'.json')))history=read(f('threads/'+n+'.json')).rows||[]
- const flow=require('./creative-flow.cjs').assess([...history,...m],sampleSkus.get(n)||[])
- if(item.applied&&flow.url&&!flow.brief&&!guide&&['补 Brief','交流拍法'].includes(flow.stage)&&/solicit|pedi |em análise|amostra/i.test(last.body)&&!/estoque|cancel|errad|reembols|não consigo|problema/i.test(last.body)&&!history.some(t=>t.side==='out'&&t.body?.includes(flow.url))&&!guideHistory.get(n)?.some(x=>String(x).includes(flow.url)))guide={url:flow.url}
  // Application guidance is independent of recommendation thresholds and is
  // issued only by the locally verified branch. Never let a generated reply
  // invite again, override a missing result or infer an approval.
@@ -534,7 +540,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   if(service.zh)r.replyZh=service.zh
  }
  const statusQuestion=receiving||flags.has(29)||flags.has(34)?null:require('./local-first.cjs').noticeClosure(m,snapshot.extra.samples)||service||tools.application(m,n,allSamples,sampleAt)
- if(statusQuestion||progress.length&&(!track||!track.checks.型号适配||track.checks['当款 Brief']||guide&&!guide.url?.includes('/'+guides.key(track.sku))))guide=undefined
+ if(statusQuestion||guide&&progress.length&&!allowReference(current,track?.sku,guide.url,guideHistory.get(n)))guide=undefined
  const auto=cfg.draftPolicy!=='offline'&&application&&!receiving&&!flags.has(29)&&!flags.has(34)&&!r.guideError&&current&&
   next.choose(current,m,{applicationCard,fresh:Date.now()>=sampleAt&&Date.now()-sampleAt<900000,guideHistory:guideHistory.get(n)})
  if(auto){
@@ -646,7 +652,7 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
   return settled
  })
  check(!a.draft,'busy');r.beforeSend=audit.snap(a,n)
- if(!same(a)){r.status='changed';r.reason='发前内容变化，重新判断';continue}if(guide&&pt!==ans.reply&&a.msgs.some(z=>z.side==='out'&&z.body.includes(guide.url))){r.status='changed';r.reason='该版本已发送，重新核对';continue}if((!group[i].quick||pt.length>24)&&a.msgs.some(z=>z.side==='out'&&z.body.includes(pt))){r.status='seen';r.reason='已发过相同文案，避免重复';continue}
+ if(!same(a)){r.status='changed';r.reason='发前内容变化，重新判断';continue}if(guide&&pt!==ans.reply&&a.msgs.some(z=>z.side==='out'&&(z.body.includes(guide.url)||group[i].quick?.track&&guides.hasBrief(z.body,next.target(current)?.sku)))){r.status='changed';r.reason='该版本已发送，重新核对';continue}if((!group[i].quick||pt.length>24)&&a.msgs.some(z=>z.side==='out'&&z.body.includes(pt))){r.status='seen';r.reason='已发过相同文案，避免重复';continue}
  br.input(pt);const w=br.poll(x=>!same(x)||x.draft===pt&&x.enabled,6,'button-not-ready')
  check(same(w)&&w.enabled&&w.draft===pt,'input-guard')
  const approvalLock=f('review.json.lock')

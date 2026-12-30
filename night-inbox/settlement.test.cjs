@@ -27,3 +27,12 @@ test('30B considers only new text and preserves stop, privacy and evidence check
   assert.equal(policy.feeReply(rows),undefined)
  }
 })
+test('30B handles common shorthand and identifies the same rule in the panel',()=>{
+ for(const body of ['能不能线下结算？','可不可以私下支付佣金？','你们支不支持平台外结款？','可以走站外结算吗？','Tem pgto por fora?','O pagamento é feito fora do app?','Fazem pagamento externo?','O acerto é direto na minha conta?','Podemos acertar a comissão fora do TikTok Shop?']){
+  assert.equal(policy.feeReply([msg(body)]),approved,body)
+  assert.ok(policy.match(body).some(rule=>rule.id===30&&rule.hint.includes('TikTok Shop')),body)
+ }
+ for(const body of ['Vocês pagam pelo TikTok Shop ou via cartão?','Não quero mais mensagens. Pagamento por fora?','Parem de falar comigo. Pagam por fora?','Minha comissão está pendente, pagam por fora?','Recebi uma cobrança via Pix','Fiz um pagamento via Pix e quero o dinheiro de volta','可以线上结算吗？','我不想线下结算','私下结算的钱没给我','Estou gravando por fora da casa. Qual a comissão?']){
+  assert.equal(policy.feeReply([msg(body)]),undefined,body)
+ }
+})

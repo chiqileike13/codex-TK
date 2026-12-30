@@ -199,3 +199,14 @@ test('a material question comparing two sizes keeps the explicitly requested siz
  a.ok(t.checks.具体拍法&&!u.checks.具体拍法&&!u.materialPending)
  a.ok(check([...turns,'<Sim!'],skus)[0].recommended)
 })
+test('a sample question and a later concrete plan in one turn keep the scene without choosing a second SKU',()=>{
+ const reply='<Ainda não tenho a escada, seria possível mandar a amostra grátis? Assim que chegar, consigo mostrar ela em uso para alcançar armários altos e limpar janelas.'
+ const pair=['BXG-3.8-B','BXG-3.2-B']
+ const turns=['>'+intro,'>Já pensou em alguma tarefa em que poderia mostrar a escada em uso?']
+ const [x,y]=check([...turns,reply,'>Prefere a de inox de 3,2 m ou a de 3,8 m?'],pair)
+ a.ok(x.values.创意&&!x.values.型号&&!y.values.创意&&!y.values.型号)
+ for(const neg of ['Não quero a amostra grátis?','Ainda não tenho a escada, seria possível mandar a amostra grátis? Não quero gravar.','Você pode me enviar a amostra grátis? Talvez.']){
+  const [bad]=check([...turns,reply.replace(/^<.*?\?/, '<'+neg)],pair)
+  a.ok(!bad.values.创意)
+ }
+})

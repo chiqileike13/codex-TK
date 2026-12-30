@@ -131,4 +131,22 @@ test('named example for an unspecific daily use idea never reopens a confirmed p
  t.checks.具体拍法=true
  assert.ok(!S.recheck(p,job,s,now))
 })
-
+test('live reply can compare two verified inox requests and include only the one unseen guide',()=>{
+ const {p,t,n}=fixture(),url=G.urls.find(x=>x.endsWith('/'+G.key(t.sku)+'/'))
+ const guard=require('./manual.cjs').allowReference
+ const application='1111111111111111111'
+ Object.assign(p.samples[0],{n,application,skuId:'a'})
+ p.samples.push({...p.samples[0],sku:'BXG-3.8-B',pid:'q',application:'2222222222222222222',skuId:'b'})
+ const other={...t,sku:'BXG-3.8-B',pid:'q',id:'s2',checks:{...t.checks,'当款 Brief':true}}
+ p.tracks.push(other)
+ p.thread.rows=[p.thread.rows[0],{side:'in',body:'Queria a amostra para limpar as janelas.'}]
+ const proof={application,reply:'Quer mostrar a escada de inox de 3,2 m ou de 3,8 m? Segue o guia de 3,2 m.'}
+ assert.ok(guard(p,t.sku,url,[],proof))
+ for(const bad of [undefined,{...proof,application:p.samples[1].application},{...proof,reply:'A de 3,2 m.'}])assert.ok(!guard(p,t.sku,url,[],bad))
+ assert.ok(!guard(p,t.sku,url,[url],proof))
+ other.checks['当款 Brief']=false
+ assert.ok(!guard(p,t.sku,url,[],proof))
+ other.checks['当款 Brief']=true
+ p.thread.rows.push({side:'in',body:'Quero a escada de 3,8 m'})
+ assert.ok(!guard(p,t.sku,url,[],proof))
+})

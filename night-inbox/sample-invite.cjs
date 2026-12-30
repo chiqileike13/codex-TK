@@ -105,7 +105,10 @@ function intent(p,{selected=false,prior=[]}={}){
  const request=/faco o video.{0,30}dia a dia/.test(s)&&/uso escada/.test(s)
  const mode=direct(recent),asks=mode==='asks'
  const context=!selected&&!mode&&category==='ladder'?firstLadderVideo(rows,recent)||filming(recent,s,offer):undefined
- if(!mode&&!context&&!yes.test(s)&&!(selected&&(scene||experience||request)))return
+ const agreedScene=selected&&category==='ladder'&&texts.some(t=>
+  !/\b(?:nao|talvez|mas|porem|so se|depende|sem|antes de|se puder)\b|[?]/.test(t)&&
+  /^(?:(?:oi|ola|sim)[,! ]+)?(?:adoraria[,! ]+(?:eu )?gravaria |(?:eu )?iria (?:fazer (?:o|um) video|gravar) |(?:me )?(?:envia|manda) uma amostra gratis e (?:eu )?(?:divulgo|gravo) )/.test(t))
+ if(!mode&&!context&&!yes.test(s)&&!(selected&&(scene||experience||request||agreedScene)))return
  if(!selected){
   // Never let the invitation replace a real question, attachment, negotiation or negative.
   if(!mode&&!context||!hasLadder&&/\bescada\b/.test(recent)||turn.some(r=>r.image||r.pics?.length||!r.body))return

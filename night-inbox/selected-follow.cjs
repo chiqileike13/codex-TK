@@ -11,6 +11,17 @@ const messageKey=x=>clean(x.side==='out'&&x.pics?.length&&/\bOi!\s*Somos da ANBI
  /\n免费样品\nR\$ [\d.,]+$/.test(x.body)?historyBody(x):x.body)
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim()
 const matches=(s,prior)=>s===prior||s.endsWith('\n'+prior)
+// Matching emoji can be the receipt of two different, completed inbound
+// turns. Reconcile every occurrence before permitting a missing reference.
+function separateAcks(rows,sent,prior,d){
+ if(!['brief','official'].includes(d.kind)||!/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\uFE0F\u200D\p{Emoji_Modifier}]*$/u.test(prior.reply))return false
+ const occurrences=rows.flatMap((r,i)=>r.side==='out'&&matches(r.body||'',prior.reply)?[i]:[])
+ const receipts=sent.filter(([,e])=>e.reply===prior.reply).map(([,e])=>e)
+ return occurrences.length===receipts.length&&occurrences.every(i=>rows[i-1]?.side==='in')&&
+  receipts.every((e,i)=>e.intent?.id&&e.intent.inbound&&e.intent.thread&&e.intent.thread===prior.intent.thread&&
+   e.intent.draftHash===R.digest(e.reply)&&(!i||Date.parse(e.at)<Date.parse(receipts[i-1].at)))&&
+  ['id','inbound'].every(k=>new Set(receipts.map(e=>e.intent[k])).size===receipts.length)
+}
 function prepare(p,state,d,now=Date.now()){
  if(!p||!d?.reason||p.thread?.n!==p.n||!p.thread?.full||!p.workflow||p.workflow.reminded||p.workflow.eligible||p.inboxPreview)return
  const rows=p.thread.rows.filter(x=>['in','out'].includes(x.side)),last=rows.at(-1)
@@ -19,7 +30,7 @@ function prepare(p,state,d,now=Date.now()){
  if(ledger.some(([,v])=>['pending','uncertain'].includes(v.status)))return
  const sent=ledger.filter(([,v])=>v.status==='sent'&&v.reply).sort((a,b)=>Date.parse(b[1].at)-Date.parse(a[1].at))
  const [receipt,prior]=sent[0]||[]
- if(!prior||!matches(last.body,prior.reply)||!(now>=Date.parse(prior.at))||rows.filter(r=>r.side==='out'&&matches(r.body||'',prior.reply)).length!==1)return
+ if(!prior||!matches(last.body,prior.reply)||!(now>=Date.parse(prior.at))||rows.filter(r=>r.side==='out'&&matches(r.body||'',prior.reply)).length!==1&&!separateAcks(rows,sent,prior,d))return
  const open=N.available(p).filter(t=>t.id&&t.expiresAt>now)
  const t=open.find(t=>t.sku===d.sku),target=N.target(p,open)
  const out=rows.filter(r=>r.side==='out').map(x=>x.body||'').concat(sent.map(([,s])=>s.reply))

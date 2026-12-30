@@ -97,7 +97,10 @@ module.exports.selectExactRow=function selectExactRow(n,shop,doc,url){
  if(doc.hidden||url.origin!=='https://seller-br.tiktok.com'||url.pathname!=='/affiliate/im'||
   url.searchParams.get('shop_id')!==shop||!/^[a-zA-Z0-9._]{1,64}$/.test(n))return false
  const input=doc.querySelector('input[placeholder="搜索用户"]'),draft=doc.querySelector('#imTextarea')
- if(input?.value!==n||draft?.value!=='')return false
+ if(input?.value!==n)return false
+ // The empty inbox has no composer until a contact is selected. Never
+ // switch away from an existing conversation if its editor is unavailable.
+ if(draft?draft.value!=='':doc.querySelector('[class^="chatRoom-"],textarea,[contenteditable="true"],[data-conversation-id]'))return false
  const hits=Array.from(doc.querySelectorAll('[class^="contactCard-"]'),e=>e.querySelector('[class^="uname-"]'))
   .filter(e=>e?.innerText.trim()===n&&(!e.getClientRects||e.getClientRects().length>0)&&!e.closest('[hidden],[aria-hidden="true"]'))
  if(hits.length!==1||hits[0].closest('a,button,[contenteditable="true"]'))return false

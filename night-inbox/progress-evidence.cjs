@@ -16,7 +16,7 @@ const physical=t=>/\b(?:abertura|abrir|abrindo|aberta|fechar|fechada|fechando|gu
 const scene=t=>/\b(?:pintura|jardim|quintal|garagem|obra|oficina|chacara|bancada|mesa|escrivaninha|rotina|setup|piscina|em casa|no trabalho|no carro|assistindo|serie|brilho|transforma\w* em suporte)\b/.test(t)
 const film=t=>/\b(?:mostr\w*|grav\w*|film\w*|apresent\w*|explic\w*|demonstr\w*|fazer um video|faco um video|video|corte|compar\w*|live)\b/.test(t)
 const shortYes=t=>/^(?:si+m+|pode si+m+|otima ideia)[\s!.,\p{Extended_Pictographic}\uFE0F]*$/u.test(t)
-const ladderScene=t=>/\b(?:(?:lixar|lixando|lixamento|pintar|pintando|pintura)\b.{0,55}\b(?:paredes?|cantos?|teto|portas?|muros?)|(?:diy|faca voce mesmo)\b.{0,48}\bpint\w+|mezanino|churrasqueira|instala\w+\b.{0,55}\b(?:(?:varios|diferentes|diversos) (?:locais|ambientes)|(?:locais|ambientes) diferentes))\b/.test(t)
+const ladderScene=t=>/\b(?:limpar janelas?|alcancar armarios? altos?|(?:lixar|lixando|lixamento|pintar|pintando|pintura)\b.{0,55}\b(?:paredes?|cantos?|teto|portas?|muros?)|(?:diy|faca voce mesmo)\b.{0,48}\bpint\w+|mezanino|churrasqueira|instala\w+\b.{0,55}\b(?:(?:varios|diferentes|diversos) (?:locais|ambientes)|(?:locais|ambientes) diferentes))\b/.test(t)
 const creatorIdea=(t,ladder,asked=false)=>{
  if(/(?:geralmente|costumo|gravo bastante|ja gravei|normalmente)/.test(t))return false
  if(ladder&&ladderScene(t)&&!/\b(?:comprar|vender|ja gravei|ja lixei|ja pintei)\b/.test(t)){
@@ -132,6 +132,10 @@ function correlate(rows,products){
   if(!/(?:nao (?:posso|quero|vou|consigo|aceito|concordo)|\bmas\b|\bporem\b|desisti|talvez)/.test(body)){
    body=body.replace(/\b(?:ainda )?nao (?:produzi|gravei|fiz|divulguei) (?:conteudo|videos?) (?:de|com) escadas?\b/g,'').replace(/(?:a solicitacao |o pedido )?(?:ja )?(?:ficou disponivel|apareceu) (?:pra|para) voces[^?]*\?/g,'').trim()
   }
+  // A request for an unreceived sample can precede the creator's own scene.
+  // Only remove that one question. Keep refusals, ambiguity and safety checks.
+  if(ladder&&/^((?:eu )?ainda nao tenho a escada[^?]{0,52})?[, ]*(?:seria possivel|voce pode)\b[^?]{0,95}\bamostra gratis\b[^?]{0,70}\?\s*assim que chegar,? (?:consigo|vou|posso) mostrar\b/.test(body)&&
+    !/\b(?:mas|porem|nunca|talvez|desisti|cancel\w*|recus\w*|nao)\b/.test(body.replace(/^(?:eu )?ainda nao tenho a escada/,''))&&!risk(body))body=body.slice(body.indexOf('?')+1).trim()
   const answer=body.replace(/^(?:(?:oi|ola)[!, ]*)?(?:tudo bem|tudo bom)\?\s*/,'')
   if(!answer||/\b(?:nao|nunca|mas|porem|infelizmente|talvez|ainda nao|se der)\b|\?/.test(answer))continue
   if(safety?.focus===focus&&rec.values.暂停或冲突&&/^(?:ok\b|combinado\b|entendi\b|sim\b|pode deixar\b|perfeito\b)/.test(answer)){

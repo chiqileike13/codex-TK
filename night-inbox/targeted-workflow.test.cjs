@@ -77,3 +77,12 @@ test('named review only cites two verified works, never asserts a complete list 
  assert.ok(!N.plan(p,opt))
 })
 
+test('phone-only after both device checks closes the cases without a repeated question',()=>{
+ const route=require('./local-first.cjs').route,rows=[{side:'in',body:'Não tenho iPad'},{side:'out',body:'Você tem um MacBook Neo A3404?'},{side:'in',body:'Só tenho iPhone'}]
+ const result=route(rows)
+ assert.equal(result?.action,'reply')
+ assert.ok(result.reply.includes('iPhone')&&!result.reply.includes('?'))
+ assert.ok(!route(rows,{applied:true})?.reply)
+ assert.ok(!route(rows.slice(1))?.reply?.includes('iPhone'))
+})
+

@@ -86,3 +86,43 @@ test('phone-only after both device checks closes the cases without a repeated qu
  assert.ok(!route(rows.slice(1))?.reply?.includes('iPhone'))
 })
 
+test('explicit supplemental reference is bound to exactly one missing application, after a verified distinct follow-up',()=>{
+ const {p,n,now,t,state}=fixture(),x=p.samples[0]
+ const url=G.urls.find(u=>u.endsWith('/inox-38/'))
+ x.application='1111111111111111111';x.skuId='2222222222222222222';x.n=n
+ const other={...t,id:'s2',sku:'BXG-3.8-A',pid:'p2',checks:{...t.checks,'当款 Brief':true}}
+ p.tracks.push(other)
+ p.samples.push({...x,sku:other.sku,application:'3333333333333333333',pid:'p2'})
+ p.thread.rows=[{side:'out',body:'Veja '+url},{side:'in',body:'Quero uma escada'},{side:'out',body:'Adorei a ideia!'}]
+ const d={kind:'brief',sku:t.sku,application:x.application,reason:'有明确待审款，单独补缺',reply:'Aqui está o guia da escada de inox de 3,2 m.'}
+ const prior={handle:n,status:'sent',reply:'Adorei a ideia!',at:new Date(now-4000).toISOString()}
+ const s={a:prior}
+ assert.ok(!S.prepare(p,s,{...d,application:'wrong'},now))
+ assert.ok(S.prepare(p,s,d,now))
+ const feedback='A pedido da supervisão, conferi seus vídeos.'
+ p.thread.rows.push({side:'out',body:feedback})
+ s.b={...prior,reply:feedback,at:new Date(now-1000).toISOString()}
+ assert.ok(!S.prepare(p,s,d,now))
+ s.b.intent={part:'follow:'+digest([n,prior.reply]),draftHash:digest(feedback)}
+ const job=S.prepare(p,s,d,now)
+ assert.ok(job)
+ x.application='4444444444444444444'
+ assert.ok(!S.recheck(p,job,s,now))
+ x.application=d.application
+ assert.ok(!S.prepare(p,s,{...d,reply:'Aqui está o guia da escada de inox de 3,8 m.'},now))
+ assert.ok(!S.prepare(p,s,{...d,reply:d.reply+' Pode confirmar?'},now))
+ other.checks['当款 Brief']=false
+ assert.ok(!S.prepare(p,s,d,now))
+})
+test('named example for an unspecific daily use idea never reopens a confirmed plan',()=>{
+ const {p,n,now,t}=fixture()
+ p.thread.rows=[{side:'out',body:'Em que situação usaria a escada?'},{side:'in',body:'Pensei em uma situação do cotidiano.'},{side:'out',body:'Que bom!'}]
+ t.checks['当款 Brief']=true;t.checks.具体拍法=false
+ const s={a:{handle:n,status:'sent',reply:'Que bom!',at:new Date(now-60000).toISOString()}}
+ const d={kind:'scene',sku:t.sku,reason:'仅提供新示例'}
+ const job=S.prepare(p,s,d,now)
+ assert.ok(job&&!job.action.reply.includes('?'))
+ t.checks.具体拍法=true
+ assert.ok(!S.recheck(p,job,s,now))
+})
+

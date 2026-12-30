@@ -44,7 +44,11 @@ test('the empty inbox can open the exact row before the first chat composer moun
  const doc={hidden:false,querySelector:q=>q.startsWith('input[')?{value:'test.one'}:null,
   querySelectorAll:()=>[{querySelector:()=>({innerText:'test.one',closest:()=>null,click:()=>clicks++,getClientRects:()=>[{}]})}]}
  a.equal(route.selectExactRow('test.one','100',doc,urls),true)
+ const blank={...doc,querySelector:q=>q==='[class^="chatRoom-"]'?{firstElementChild:{className:'emptyWrapper-demo'}}:doc.querySelector(q)}
+ a.equal(route.selectExactRow('test.one','100',blank,urls),true)
+ const live={...blank,querySelector:q=>q==='[class^="chatRoom-"]'?{firstElementChild:{className:'chatMessages-demo'}}:doc.querySelector(q)}
+ a.equal(route.selectExactRow('test.one','100',live,urls),false)
  const busy={...doc,querySelector:q=>q.startsWith('input[')?{value:'test.one'}:q==='#imTextarea'?null:{}}
  a.equal(route.selectExactRow('test.one','100',busy,urls),false)
- a.equal(clicks,1)
+ a.equal(clicks,2)
 })

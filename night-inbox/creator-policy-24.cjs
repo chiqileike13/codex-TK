@@ -4,7 +4,7 @@ const tags=['即将过期','数据待核','待补 Brief','账号受限','延期�
 const rules=[
  [28,'梯具安全',/\b(?:telhado|laje|coqueiro|aguentar|teste de (?:carga|peso)|peso \d+)/,'普通登梯不限制，创意自由，遵循使用说明并注意安全。不建议屋顶、极限负重等危险演示。坚持危险拍法转人工。'],
  [29,'账号受限',/conta.{0,24}(?:restrita|suspensa|bloqueada)|impedid[oa] de vender|tomei restricao|ganhei.{0,10}restricao/,'账号受限先关怀，暂停邀约和催促，恢复日期只作核对提醒，确认恢复再继续。'],
- [30,'付费合作',/por fora|valor fixo|pagamento fixo|remuneracao|cache\b|publi paga|cobro .{0,24}(?:video|live)|\b(?:valor estipulado(?: de)?|cobro|minha taxa e de)\s+(?:r\$\s*)?\d+(?:[,.]\d+)?(?: reais)? (?:para|pra) (?:adicionar|colocar|incluir|manter).{0,35}\bvitrine\b/,'固定收费合作直接婉拒额外收费，转销售佣金，无需复审，不承诺比例。'],
+ [30,'付费合作',/valor fixo|pagamento fixo|remuneracao|cache\b|publi paga|cobro .{0,24}(?:video|live)|\b(?:valor estipulado(?: de)?|cobro|minha taxa e de)\s+(?:r\$\s*)?\d+(?:[,.]\d+)?(?: reais)? (?:para|pra) (?:adicionar|colocar|incluir|manter).{0,35}\bvitrine\b/,'30A 婉拒固定费。30B 明确询问线下结算时只支持 TikTok Shop 平台内销售佣金，不承诺金额或比例。'],
  [31,'样品前构思',/sem (?:ter )?(?:a escada|o produto|produto|a amostra)|nao tenho (?:a escada|esse produto)|tenho (?:q|que) ter a escada/,'先聊构思，不要求提前拍成片。拿到后再实拍，不承诺寄样。'],
  [32,'不露脸创作',/nao (?:mostro (?:o |meu )?rosto|apareco)|sem (?:mostrar (?:o |meu )?rosto|aparecer)|so (?:minha voz|as maos)|sem rosto/,'符合任务且实拍清楚即可，接受手部和配音。问已有不露脸代表作链接，核播放互动和展示；已给链接不重复问。'],
  [33,'特殊成交案例',/(?:vendi|vendeu|vendas?).{0,75}sem (?:ter |estar |a escada|o produto)|sem (?:ter |estar ).{0,60}(?:vendi|vendas?)/,'无实物成交属自述，索取同款或同类推广内容及脱敏成交证据，核实后交人工，不直接推荐。'],
@@ -16,7 +16,10 @@ const rules=[
 function match(text){
  const t=fold(text)
  if(/^免费样品|^商品已添加|^#\S{25,}/.test(t))return []
- return rules.filter(r=>r.re.test(t)&&!(r.id===35&&/^(?:divulguei|vendi|postei).{0,40}whats/.test(t)&&!/\d{6}/.test(t)))
+ return rules.filter(r=>{
+  if(r.id===30&&outsideSettlement(t))return !settlementException(t,[{body:text}])
+  return r.re.test(t)&&!(r.id===35&&/^(?:divulguei|vendi|postei).{0,40}whats/.test(t)&&!/\d{6}/.test(t))
+ })
 }
 function fixedQuote(rows){
  const current=rows.slice(rows.findLastIndex(x=>x.side==='out')+1).filter(x=>x.side==='in').map(x=>fold(x.body))
@@ -41,16 +44,18 @@ const feeTexts=Object.freeze({
 // 30B: require a payment intent AND an external channel in this unanswered turn.
 // A Pix mention, a withdrawal, or a dispute about an existing balance isn't an offer.
 function outsideSettlement(t){
- const money=/\b(?:pagamento[s]?|pag(?:a|am|ar|aria[m]?|ariam|to|uem)|pago|receb(?:o|er|emos|em)|acert(?:o|ar|am)|comiss(?:ao|oes)|repasse[s]?|remuneracao|cache|transferencia|transferir|deposito|depositar)\b/
- const outside=/\b(?:por fora|fora (?:d[ao]|dessa) (?:plataforma|tik\s*tok|app|aplicativo|shop)|off-?line|extra[ -]?plataforma|(?:via|por|pelo|pelo meu|em|no|com) pix|pix direto|direto (?:na (?:minha )?conta|pra mim|para mim))\b/
+ const money=/\b(?:pagamentos?|pagtos?|pgtos?|pag(?:a|am|ar|ariam?|o|uem)|receb(?:o|er|emos|em)|acert(?:o|ar|am)|comiss(?:ao|oes)|repasses?|remuneracao|cache|transferencia|transferir|deposito|depositar)\b/
+ const outside=/\b(?:por fora|fora (?:d[ao]|dessa) (?:plataforma|tik\s*tok|app|aplicativo|shop)|off-?line|extra[ -]?plataforma|pagamentos? externos?|(?:via|por|pelo|pelo meu|em|no|com) pix|pix direto|direto (?:na (?:minha )?conta|pra mim|para mim))\b/
  const zhMoney=/结算|结款|付款|支付|打款|转账|汇款|付钱|收款|佣金/
  const zhOutside=/线下|私下|平台[以之]?外|站外|场外|绕过平台|不走平台|pix/i
- return (money.test(t)&&outside.test(t))||(zhMoney.test(t)&&zhOutside.test(t))
+ return (zhMoney.test(t)&&zhOutside.test(t))||(money.test(t)&&outside.test(t)&&t.split(/[.?!;。？！；]/).some(part=>money.test(part)&&outside.test(part)))
 }
 function settlementException(t,turn){
  if(turn.some(x=>x.pics?.length||/https?:|www\.|@|(?:\d[ ().+-]*){9,}/i.test(x.body)))return true
- if(/\b(?:nao|nunca|nem|sem|pare|chega|desist[oi]|cancele|recuso|pendente[s]?|atras\w*|recebi|pagaram|paguei|devem|deve[m]? me|cade|faltou|estorno|reembols\w*|devolu\w*|divida|saldo|saque|sacar|frete|compra[s]?|comprar|pedido[s]?|amostra[s]?|produto[s]?|chave|cpf|cnpj|telefone|whats(?:app)?|zap|fraude|golpe)\b/.test(t))return true
- return /(?:不(?!走平台)|别再|停止|拒绝|免打扰|从未|未收到|退款|退货|争议|欠款|拖欠|逾期|到账|到帐|没收到|已付|订单|运费|买家|购买|提现|收款码|手机号|身份证|银行卡)/.test(t)
+ if(/\b(?:nao|nunca|nem|sem|parem?|chega|desist[oi]|cancele|recuso|chave|cpf|cnpj|telefone|whats(?:app)?|zap|fraude|golpe)\b/.test(t))return true
+ if(/\b(?:pendentes?|atras\w*|recebi|pagaram|paguei|devem|deve me|cade|faltou|estorno|reembols\w*|devolu\w*|de volta|cobranca|divida|saldo|saque|sacar|frete|compras?|comprar|pedidos?|amostras?|produtos?)\b/.test(t))return true
+ const zh=t.replace(/能不能|可不可以|支不支持|行不行|是不是|不走平台/g,'')
+ return /不|别再|停止|拒绝|免打扰|从未|未收到|退款|退货|争议|欠款|拖欠|逾期|到账|到帐|没收到|没给|没付|已付|订单|运费|买家|购买|提现|收款码|手机号|身份证|银行卡/.test(zh)
 }
 function feeReply(rows){
  const turn=rows.slice(rows.findLastIndex(x=>x.side==='out')+1).filter(x=>x.side==='in')
@@ -100,7 +105,7 @@ function annotate(p){
  }
  if(flags.has(32))checks.push('核实不露脸代表作、互动和商品展示')
  if(flags.has(33))checks.push('无实物成交为自述，需核推广内容和成交凭证')
- if(flags.has(30))checks.push('仅销售佣金，不接受额外固定费用')
+ if(flags.has(30))checks.push('仅 TikTok Shop 平台内销售佣金，不付固定费用或线下款项')
  if(flags.has(29))checks.push('暂停合作，核实恢复后再跟进')
  if(flags.has(34))checks.push('按约定日期复核，临近截止交人工')
  if(flags.has(29)||flags.has(34)){

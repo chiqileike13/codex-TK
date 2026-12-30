@@ -45,6 +45,18 @@ test('pending material only asks about inox once without a guide',()=>{
  a.ok(!N.plan(p))
  a.ok(!N.choose(p,p.thread.rows)?.reply?.includes('?'))
 })
+test('a new aluminium preference and explicit agreement to inox each advance once',()=>{
+ const p=person('Prefiro a escada de alumínio.')
+ const rows=p.thread.rows
+ rows[0]=out('Seu pedido é da escada de inox de 3,2 m.')
+ T.attach([p],{},{})
+ const answer=N.choose(p,rows)
+ a.equal(answer?.step,'核对材质')
+ a.ok(!answer.guide)
+ rows.push(out(answer.reply),inc('Sim!'))
+ T.attach([p],{},{})
+ a.equal(N.choose(p,rows)?.guide?.url,actual)
+})
 test('semantic routing ignores old order SKUs and checks all sent versions of the pending SKU',()=>{
  const p=person(),track=p.tracks[0],rows=p.thread.rows
  const select=(sent=[],t=track)=>G.forTurn(rows,['BXG-3.8-A',t.sku],sent,{track:t,pending:1,applied:true,current:p})

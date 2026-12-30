@@ -381,6 +381,15 @@ function execute(send,night=null,selection=null,scope=null,advances=null){
  const sources=(last.pics||[]).map(require('./chat-media.cjs').local)
  const sticker=tools.sticker(m,readings[sources[0]])
  const mode=replyRoute(m,selection?.get(n))
+ if(mode==='normal'&&state[k]?.status!=='sent'){
+  const media=require('./chat-media.cjs'),known=Object.values(shots[n]||{})
+  const reviews=[m,freshThread?.rows||[]].map(rows=>media.review(rows,readings,known))
+  if(reviews.some(x=>x.missing||x.unreviewed)){
+   r.status='manual';r.picture=snapshot.extra.picture
+   r.reason=reviews.some(x=>x.missing)?'来信图片未存全，先补图，不重复索证':'来信图片待逐张核实，不重复索证'
+   continue
+  }
+ }
  const fee=mode==='commissionOnly'?ext.feeReply(m):null
  const greeting=!application&&respondAll&&!selection&&!fee&&cfg.draftPolicy!=='offline'&&snapshot.extra.full&&!ext.repeatedRisk(m)&&(sticker?'😊💛':ack.closing(m))
  if(fee||mode==='selected'||greeting){

@@ -12,8 +12,9 @@ function extract(){
   const time=t(e.querySelector('.chatd-time')),body=t(info)||(info?'':t(e).replace(time,'').trim())
   let side=e.classList.contains('chatd-message--right')?'out':e.classList.contains('chatd-message--left')?'in':'system'
   if(/^(在达人回复之前|你已经连续|免费样品申请已|商品已添加到橱窗|无法提供超过)/.test(body))side='system'
-  const pics=Array.from(info?.querySelectorAll('img')||[]).filter(x=>Math.max(x.width,x.naturalWidth)>45&&!x.closest('.chatd-message-avatar')).map(x=>x.currentSrc||x.src).filter(u=>/^https:\/\/[a-z0-9.-]+\.(tiktokcdn\.com|ibyteimg\.com|tiktokcdn-us\.com)\//i.test(u))
-  return {side,time,body:body||(!pics.length&&e.querySelector('img')?'[图片 · 请在 TikTok 查看原图]':''),pics}
+  const imgs=Array.from(e.querySelectorAll('img')).filter(x=>!x.closest('.chatd-message-avatar')&&(Math.max(x.width,x.naturalWidth)>45||!x.naturalWidth&&!x.width))
+  const pics=imgs.map(x=>[x.currentSrc,x.src,x.getAttribute('data-src'),x.getAttribute('data-original')].find(u=>/^https:\/\/[a-z0-9.-]+\.(tiktokcdn\.com|ibyteimg\.com|tiktokcdn-us\.com)\//i.test(u))).filter(Boolean)
+  return {side,time,body:body||(!pics.length&&imgs.length?'[图片 · 请在 TikTok 查看原图]':''),pics}
  })
  return {rows,head:t(root).slice(0,80),full:/无法提供超过\s*365\s*天|没有更多消息|No more messages/i.test(t(root).slice(0,100))}
 }
@@ -114,9 +115,10 @@ function sync(n,pool){
  if(!r.full)throw Error('partial')
  const retry=path.join(engine,'reply-sync-retry',n+'.json')
  if(fs.existsSync(retry)&&!require('./reply-sync.cjs').covered(read(retry),r.rows))throw Error('receipt-not-visible')
- atomic(f,r);if(r.full)fs.rmSync(retry,{force:true});console.log(n,r.rows.length,r.full)
+ atomic(f,r);require('./chat-media.cjs').enqueue(n,r.rows,engine)
+ if(r.full)fs.rmSync(retry,{force:true});console.log(n,r.rows.length,r.full)
  if(!pool&&b.get().query===n&&!b.get().draft)b.search('')
  }finally{require('./reliability.cjs').release(lock)}
 }
 module.exports={sync,fname,extract,inboundKey}
-if(require.main===module){const n=process.argv[2];sync(n);const urls=[...new Set(read(fname(n)).rows.flatMap(x=>x.pics||[]))];(async()=>{for(const url of urls)await require('./chat-media.cjs').save(url)})()}
+if(require.main===module)sync(process.argv[2])

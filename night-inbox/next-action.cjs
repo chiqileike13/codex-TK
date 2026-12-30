@@ -10,6 +10,7 @@ const family=t=>t.sku.startsWith('MAC')?'Mac':t.sku.startsWith('IPAD')?'iPad':'�
 const kind=t=>({Mac:'capas para MacBook',iPad:'capas para iPad',梯子:'escadas'})[family(t)]
 const say=(step,reply,extra={})=>({action:'reply',reason:step,step,reply,...extra})
 const normTarget=s=>fold(s).replace(/(\d),(\d)/g,'$1.$2')
+const productName=s=>typeof s==='string'&&s.length<=40&&/^[\p{L}’ -]+$/u.test(s.replace(/(?<!\S)3D(?!\S)/g,'D'))
 function update(person,thread,db,works,now=Date.now()){
  if(!person||!thread?.full||thread.n!==person.n)return
  const p={...person,works:works||person.works,thread,creative:{...person.creative},inboxPreview:null}
@@ -43,7 +44,7 @@ function facts(p,t,now=Date.now()){
  const complete=Array.isArray(d.videos)&&ranked.length===items.length&&
   (items.length===3||String(d.commerce?.视频数??'').trim()!==''&&count===items.length)&&
   items.every((v,i)=>v.commerceRank===i+1&&v.url==='https://www.tiktok.com/@'+p.n+'/video/'+v.id&&/^\d{16,22}$/.test(v.id)&&
-   v.pt&&/^[\p{L}’ -]{1,40}$/u.test(v.pt)&&Number.isSafeInteger(v.plays)&&v.plays>=0&&Number.isSafeInteger(v.likeCount)&&v.likeCount>=0)
+   productName(v.pt)&&Number.isSafeInteger(v.plays)&&v.plays>=0&&Number.isSafeInteger(v.likeCount)&&v.likeCount>=0)
  return {items,related,rate,complete}
 }
 function canAsk(p,t,f){
@@ -78,7 +79,7 @@ function official(p,t,now,exampleId,spotlight){
  if(spotlight!=null){
   const {id,note:comment}=spotlight,v=items.find(x=>x.id===id)
   if(exampleId!=null||f.complete||notice||p.workflow?.waiting||p.workflow?.reminded||!v||items.length!==1||
-     v.commerceRank!==1||!v.pt||!/^[\p{L}’ -]{1,40}$/u.test(v.pt)||out.includes(id)||
+     v.commerceRank!==1||!productName(v.pt)||out.includes(id)||
      ![v.plays,v.likeCount].every(n=>Number.isSafeInteger(n)&&n>=0)||
      typeof comment!=='string'||!comment.trim()||comment.length>215||/[?？]|\b(?:link|print|mande|envie|confirme|garantimos|aprovamos|cupom|comissão|ranking|top)\b/iu.test(comment)||
      out.includes(fold(comment))||!mayRequest(p,comment)||ext.unsafeReply(comment))return
@@ -142,7 +143,12 @@ function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={
  const asked=re=>prev.some(s=>re.test(s))
  const c=t.checks,product=label(t),base=status||'Obrigada por avisar! A supervisão avalia os pedidos de amostra.'
  const next=(step,body,guide)=>say(step,base+' '+body,{track:t.id,guide})
- if(!c.型号适配){
+ if(t.materialPending){
+  if(asked(/(?=.*\binox(?:idavel)?\b)(?=.*\b(?:serve|funciona|pode ser|tudo bem|adequad[oa]|atende|de acordo|aceita|confirma)\b).*\?/))return
+  return next('核对材质','A escada do seu pedido é de aço inox. Esse material serve para você?')
+ }
+ const reference=G.pendingReference(p,t,rows)
+ if(!c.型号适配&&!reference){
   if(asked(/(?:qual|confirma|voce usa|seu ipad|seu macbook|modelo|medida|a3404|geracao|escada|prefere).{0,95}\?/))return
   if(family(t)==='梯子')return next('核对商品','Você confirma que o modelo escolhido é '+product+'?')
   return next('核对型号',family(t)==='Mac'?'O modelo do seu MacBook Neo é o A3404 de 13″?':'Qual é o modelo do seu iPad? A capa serve no de 10ª geração e no A16.')
@@ -150,8 +156,8 @@ function plan(p,{now=Date.now(),status='',guideHistory=[],exampleId,spotlight}={
  const askIdea=!c.具体拍法&&!(pool.length===1&&p.creative?.idea)&&!asked(/(?:como|qual cena|qual ideia|que ideia|que tal|onde|topa|gravar|filmar|mostrar|ideia|cena|roteiro).{0,90}\?/)
  if(!c['当款 Brief']){
   const slug=G.key(t.sku),url=G.urls.find(x=>x.endsWith('/'+slug+'/'))
-  if(!url||outs.some(s=>s?.includes('/'+slug+'/')||s?.includes('/'+slug+'-b/')))return
-  const body=askIdea?'Como você imagina mostrar '+product+' no vídeo?':'Aqui vai uma referência para '+product+'.'
+  if(!url||outs.some(s=>G.hasBrief(s,t.sku)))return
+  const body=reference?'Aqui vai a referência para '+product+' do seu pedido.':askIdea?'Como você imagina mostrar '+product+' no vídeo?':'Aqui vai uma referência para '+product+'.'
   const guide={url}
   if((base+' '+body+' '+G.note+' '+url).length>390)return
   return next('补当款Brief',body,guide)
@@ -193,6 +199,7 @@ function progressTurn(p,m){
  if(!turn.length||turn.some(r=>r.side!=='in'||r.image||r.pics?.length))return
  const s=fold(turn.map(r=>r.body).join(' '))
  if(/[?@<>]|https?:|(?:^| )(?:mas|nao|se |so |quanto|qual|como faco|pode me|quando|demora|porque|cade|onde|sera|que dia|prazo|duvida|ainda|aprov|cancel|problema|estoque|convite|errad|recebi|chegou|outro|outra|trocar|preco|valor|pix|cach[eê]|pago|cobr|reais|fixo|comiss|vendas|vend[ei]|link|pedido de ajuda|altura|telhado|degrau|perigo|endereco|depois|obrigad|aguard)/.test(s))return
+ if(G.pendingReference(p,t,m))return 'partnership'
  const fresh=k=>t.inferred?.includes(k)&&t.proof?.[k]?.[1]>=p.thread.rows.length-turn.length
  if(fresh('型号')&&/^(?:(?:eu |ja )?(?:tenho|uso|prefiro|escolhi|pedi|solicitei|quero|meu|e |o |a )|(?:ipad|macbook|a3404|a16|\d[,.]\d))/.test(s)&&s.length<85)return 'confirmed'
  if(fresh('创意')&&t.checks.具体拍法&&/^(?:(?:eu |ja |sim[,!. ]+)*(?:solicitei|pedi|vou |quero |pretendo |pensei |adorei |gostei |posso mostrar|farei |otima ideia))/.test(s))return 'idea'
@@ -213,6 +220,7 @@ function actionFor(t,p){
  if(!p.thread?.full)return '补齐会话'
  if(p.workflow?.waiting)return p.workflow.due?'到期复核':'等待回复'
  if(!t.checks?.当款待审核)return '核对申请'
+ if(t.materialPending)return '核对材质'
  if(!t.checks.型号适配)return '核对型号'
  if(!t.checks.实质双向交流)return '确认合作'
  if(!t.checks['当款 Brief'])return '补当款Brief'
@@ -231,7 +239,7 @@ function choose(p,m,{applicationCard=false,fresh=false,guideHistory=[],now=Date.
    return say('核对商品','Obrigada por avisar! Qual foi o produto que você pediu como amostra?')
   return
  }
- const status=type==='status'?fresh&&!!target(p)&&p.tracks.filter(t=>t.stage==='待审核').length===1?'Vi seu pedido em análise pela supervisão.':'Ainda não consigo confirmar a situação do pedido.':type==='idea'?'Gostei da ideia! 😊':type==='confirmed'?'Obrigada por confirmar!':''
+ const status=type==='status'?fresh&&!!target(p)&&p.tracks.filter(t=>t.stage==='待审核').length===1?'Vi seu pedido em análise pela supervisão.':'Ainda não consigo confirmar a situação do pedido.':type==='idea'?'Gostei da ideia! 😊':type==='confirmed'?'Obrigada por confirmar!':type==='partnership'?'Que bom que topa a parceria! 😊':''
  const x=plan(p,{now,status,guideHistory})
  if(x&&!x.official)return x
  if(x&&type!=='status')return x

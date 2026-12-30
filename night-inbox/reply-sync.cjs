@@ -162,6 +162,7 @@ function sync(br,n,pt,shop,io){
    const record=merge(fs.existsSync(f)?read(f):null,shot.rows,shot.full)
    fs.mkdirSync(dir,{recursive:true})
    atomic(f,{n,at:new Date(),afterReply:true,...record})
+   require('./chat-media.cjs').enqueue(n,record.rows,engine)
    if(fs.existsSync(retry))fs.unlinkSync(retry)
    return true
   }catch(e){reason=e.message==='gap'?'gap':'read-failed'}

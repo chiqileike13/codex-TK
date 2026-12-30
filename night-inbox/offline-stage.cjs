@@ -72,6 +72,7 @@ function collect({storage=fs,readOnly=(_n,read)=>read(),engine,open,br,shop,name
  const merged=require('./reply-sync.cjs').merge(old,shot.rows,shot.full)
  storage.mkdirSync(path.dirname(f),{recursive:true})
  atomic(f,{n,at:snap.at,...merged})
+ if(storage===require('node:fs')&&path.isAbsolute(engine))extra.media=require('./chat-media.cjs').enqueue(n,merged.rows,engine)
  extra.full=merged.full
  return snap
  }

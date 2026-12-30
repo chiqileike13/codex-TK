@@ -89,12 +89,14 @@ function view(){
   const e=timeline[i]
   if(text(e.querySelector('.chatd-message-body')||e)!=='商品已添加到橱窗')turns.unshift(e)
  }
- const msgs=(turns.length?turns:timeline.slice(-1)).map(e=>({
+ const msgs=(turns.length?turns:timeline.slice(-1)).map(e=>{
+  const imgs=all('img',e).filter(x=>!x.closest('.chatd-message-avatar')&&(Math.max(x.width,x.naturalWidth)>45||!x.naturalWidth&&!x.width))
+  return {
   side:e.classList.contains('chatd-message--left')?'in':e.classList.contains('chatd-message--right')?'out':'unknown',
   body:text(e.querySelector('.chatd-message-body'))||text(e),time:text(e.querySelector('.chatd-time')),platformId:e.getAttribute('data-message-id')||e.getAttribute('data-msg-id')||null,raw:text(e).slice(-900),
-  pics:all('img',e).filter(x=>x.width>46&&!x.closest('.chatd-message-avatar')).map(x=>x.currentSrc||x.src).filter(u=>/^https:\/\/[a-z0-9.-]+\.(?:tiktokcdn\.com|tiktokcdn-us\.com|ibyteimg\.com)\//i.test(u)),
-  image:all('img',e).some(x=>x.width>46)
- }))
+  pics:imgs.map(x=>[x.currentSrc,x.src,x.getAttribute('data-src'),x.getAttribute('data-original')].find(u=>/^https:\/\/[a-z0-9.-]+\.(?:tiktokcdn\.com|tiktokcdn-us\.com|ibyteimg\.com)\//i.test(u))).filter(Boolean),
+  image:imgs.length>0
+ }})
  const top=text(room?.querySelector('[class*="chatRoomTopBar"]'))
  const profile=document.body.innerText.split('个人主页\n商品\n定向合作\n')[1]?.split('\n')[0]||''
  const selected=cards.filter(e=>/selected-/.test(e.className)).map(e=>text(e.querySelector('[class^="uname-"]')))

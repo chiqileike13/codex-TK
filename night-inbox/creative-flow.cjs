@@ -9,7 +9,8 @@ function assess(rows,skus){
  const ins=rows.filter(x=>x.side==='in').map(x=>x.body||'').filter(x=>!/^免费样品|^商品已添加/.test(x))
  const text=norm(ins.join('\n')),last=norm(ins.at(-1))
  const url=keys.length===1?guides.urls.find(x=>x.endsWith('/'+keys[0]+'/')):null
- const brief=keys.some(k=>out.includes('/'+k+'/')||out.includes('/'+k+'-b/'))
+ const seen=body=>keys.length===1&&skus.some(s=>guides.hasBrief(body,s))
+ const brief=seen(out)
  const asked=/ja (?:vendeu|divulgou|gravou|trabalhou|fez video|promoveu)|experiencia com/.test(norm(out))
  const first=/nunca (?:vendi|divulguei|gravei|fiz|trabalhei)|primeira vez|ainda nao (?:vendi|divulguei|gravei)/.test(text)
  const prior=!first&&/ja (?:vendi|divulguei|gravei|trabalhei|fiz videos?)\b/.test(text)
@@ -17,7 +18,7 @@ function assess(rows,skus){
  const link=ins.join(' ').match(/https:\/\/(?:(?:vt|vm|www)\.)?tiktok\.com\/(?:@[^/\s]+\/video\/\d+|t\/[\w-]+|[\w-]+\/)/i)?.[0]
  const blocked=/sem interesse|nao (?:tenho interesse|quero|precisa enviar)|desisti|cancelei/.test(last)
  const photo=rows.slice(rows.findLastIndex(x=>x.side==='out')+1).some(x=>x.side==='in'&&!x.imageMeaning&&(/^\[图片/.test(x.body)||x.pics?.length))
- const briefAt=rows.findLastIndex(x=>x.side==='out'&&keys.some(k=>x.body?.includes('/'+k+'/')||x.body?.includes('/'+k+'-b/')))
+ const briefAt=rows.findLastIndex(x=>x.side==='out'&&seen(x.body))
  const creativeAt=rows.findLastIndex(x=>x.side==='out'&&/gravar|mostrar|film|roteiro|video|brief|curte essa ideia|como voce faria|ideias pra/.test(norm(x.body)))
  const response=briefAt>=0&&creativeAt>=0&&rows.slice(Math.max(briefAt,creativeAt)+1).some(x=>x.side==='in'&&!/nao quero|nao consigo|nao posso|nao gostei/.test(norm(x.body))&&/\bsim\b|topo|gostei|adorei|vou |posso gravar|pretendo|mostraria|faria|boa ideia/.test(norm(x.body)))
  const waiting=creativeAt>=0&&/\?/.test(rows[creativeAt].body)&&!rows.slice(creativeAt+1).some(x=>x.side==='in')

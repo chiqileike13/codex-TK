@@ -169,4 +169,33 @@ test('aluminium preference suspends only fit until explicit inox confirmation, r
  }
  a.ok(check([...turns,'<Não sei'])[0].materialPending)
  a.ok(check([...turns,'>Já divulgou escadas?','<Sim'])[0].materialPending)
+ a.ok(check([...turns,'<Ótima ideia'])[0].materialPending)
+})
+test('a later confirmed pair can fill an old incomplete idea after another turn, preserving a reviewed or newer negative',()=>{
+ const sample={n:'a',pid:'1',sku:'BXG-3.8-B',stage:'待审核'}
+ const rows=[...scenario.slice(0,-1),'<Siiim!','>Obrigada!','<Obrigado'].map((x,i)=>({side:x[0]==='>'?'out':'in',body:x.slice(1),time:'Dec 15, 09:0'+i}))
+ const p={n:'a',fans:100000,samples:[sample],thread:{at:'2026-12-15T13:00:00Z',rows}}
+ function run(at,audit){
+  track.attach([p],{[track.key('a',sample)]:{at,values:{创意:false},audit}},{})
+  return p.tracks[0]
+ }
+ a.ok(run('2026-12-15T12:01:00Z').recommended)
+ a.ok(!run('2026-12-15T12:04:00Z').recommended)
+ a.ok(!run('2026-12-15T12:01:00Z',{sceneReview:true}).recommended)
+})
+test('an unrelated household purchase does not explain how to demonstrate a ladder',()=>{
+ a.ok(!check(['>'+intro,'<Quero comprar uma churrasqueira'])[0].values.创意)
+})
+test('a material question comparing two sizes keeps the explicitly requested size separate from the other order',()=>{
+ const turns=['<Queria a de 3,8 para um serviço na parede.',
+  '>O pedido é de 3,1 m. A de 3,8 m que você quer é de alumínio ou de aço carbono?',
+  '<De alumínio é melhor, mais leve para transportar.',
+  '>Já fez vídeo da escada de 3,8 m?', '>'+intro,
+  '<Já fiz o pedido de amostra, tenho trabalhos para fazer em casa, lixar os cantos altos da parede.',
+  '>Você prefere alumínio pelo peso. O pedido de 3,8 m é de aço inox. Essa versão também funciona para o seu trabalho?']
+ const skus=['BXG-3.8-B','TG-3.1-A']
+ const [t,u]=check(turns,skus,{}, {型号:true})
+ a.ok(t.materialPending&&!t.checks.型号适配)
+ a.ok(t.checks.具体拍法&&!u.checks.具体拍法&&!u.materialPending)
+ a.ok(check([...turns,'<Sim!'],skus)[0].recommended)
 })

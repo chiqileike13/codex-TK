@@ -110,6 +110,15 @@ function joinHistory(old,rows,full){
     if(!lazy(left)&&left.body?.length>=8)anchors.add(k)
     return true
    }
+   // IM may paint the last pending request before its product has loaded.
+   // Only enrich an empty card at the same position in two complete snapshots.
+   if(full&&i===a.length-1&&a.length===b.length&&anchors.size>=2&&
+      left.side==='in'&&!left.pics?.length&&left.body==='免费样品申请\n待审核\n免费样品\n-\n赚'&&
+      right.pics?.length===1&&/^免费样品申请\n待审核\n免费样品\n(?!-\n)[^\n]+\n[^\n]+\nR\$ [\d.]+,\d{2}\n赚 R\$ [\d.]+,\d{2}\n同意\n拒绝$/.test(right.body)&&
+      a.slice(0,i).every((prior,q)=>prior.key===b[q].key)){
+    kept[j]=right
+    return true
+   }
    // A creator can return the shop's own live campaign. Verify both copies
    // for each snapshot and require the same original card before the reply.
    if(full&&left.side==='in'&&left.pics?.length&&/^免费样品\n[^\n]+\nID:\d{15,23}\n\d+个商品\n/.test(left.body)){

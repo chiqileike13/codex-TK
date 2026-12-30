@@ -43,3 +43,37 @@ test('manual delivery guard validates the current product and prior variants',()
  assert.ok(!guard(p,t.sku,url,[]))
 })
 
+test('a courtesy greeting is not an outstanding request, a real second question is',()=>{
+ const {p}=fixture(),msg=p.thread.rows.at(-1)
+ msg.body='Olá! Tudo bem, e você? Gostei da ideia de mostrar a montagem!'
+ require('./workflow-view.cjs').classify(p)
+ assert.equal(p.workflow.waiting,false)
+ msg.body+=' Pode mandar um exemplo?'
+ require('./workflow-view.cjs').classify(p)
+ assert.equal(p.workflow.waiting,true)
+})
+test('a gate as a background is distinct from a request to climb onto a roof',()=>{
+ const {p}=fixture();p.tracks=[];p.samples=[]
+ p.thread.rows=[{side:'out',body:'Vamos mostrar a escada?'},{side:'in',body:'Eu iria fazer o vídeo em frente ao portão, onde tem o telhado do portão.'},{side:'out',body:'Gostei da ideia!'}]
+ assert.equal(I.intent(p,{selected:true})?.kind,'first')
+ p.thread.rows[1].body='Eu iria fazer o vídeo em cima do telhado do portão.'
+ assert.ok(!I.intent(p,{selected:true}))
+})
+test('named review only cites two verified works, never asserts a complete list or repeats requests',()=>{
+ const {p,t,n,now}=fixture(),N=require('./next-action.cjs')
+ p.thread.rows=p.thread.rows.slice(1)
+ t.checks['当款 Brief']=true;t.values.无同类视频=true
+ const videos=[1,2].map(i=>({commerceRank:i,id:'730000000000000000'+i,url:'https://www.tiktok.com/@'+n+'/video/730000000000000000'+i,plays:201-i,likeCount:3+i,title:'Furadeira'}))
+ p.creatorDetail={n,schema:2,at:new Date(now-6000).toISOString(),commerce:{视频数:5},videos}
+ const opt={now,verifiedPair:videos.map(v=>v.id)}
+ assert.ok(!N.plan(p,{now}))
+ const action=N.plan(p,opt)
+ assert.equal(action?.urls.length,2)
+ assert.ok(N.safe(action.reply,p,action,require('./inbox.cjs').valid,now))
+ assert.ok(!/top/i.test(action.reply))
+ p.thread.rows.push({side:'out',body:'Pode mandar um vídeo seu de outro produto?'})
+ assert.ok(!N.plan(p,opt))
+ p.thread.rows.pop();videos[1].url=videos[0].url
+ assert.ok(!N.plan(p,opt))
+})
+

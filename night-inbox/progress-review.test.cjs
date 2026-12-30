@@ -118,3 +118,55 @@ test('a specific two-ladder plan needs explicit agreement to both and never supp
  const [a1,b,c]=check(['>'+intro,'<A de 3,90 e a de 5,6','>As de 3,9 m e 5,6 m são de aço carbono. Na live, que tal mostrar como guardar cada uma fechada?', '<Sim sim'],['BXG-3.8-B','TG-3.9-C','TG-5.6-D'])
  a.ok(!a1.values.创意&&b.values.创意&&c.values.创意&&!b.recommended&&!c.recommended)
 })
+test('short agreement confirms only the preceding concrete proposal',()=>{
+ for(const reply of ['Siiim! 😍','Ótima ideia!','Pode sim']){
+  const [t]=check([...scenario.slice(0,-1),'<'+reply,'>Obrigada!'])
+  a.deepEqual(t.proof.创意,[2,3],reply)
+  a.equal(t.recommended,true)
+  for(const prompt of ['Você já gravou na obra?','Quer a escada de inox?','Como você imagina o vídeo?']){
+   a.ok(!check(['>'+intro,'>'+prompt,'<'+reply])[0].values.创意)
+  }
+ }
+})
+test('a specific ladder task can be the filming answer without a repeated video verb',()=>{
+ for(const answer of ['Já pedi a amostra, quero lixar os cantos altos da parede.',
+  'Quero fazer um DIY pintando a parede.', 'No mezanino e na churrasqueira.',
+  'Nas instalações em diferentes ambientes.']){
+  const [t]=check(['>'+intro,'<Quero a de 3,8 m','>Em que situação pretende mostrar a escada?', '<'+answer])
+  a.ok(t.recommended,answer)
+ }
+ for(const reply of ['Sou pintor','Trabalho com instalações','Já lixei os cantos altos da parede','Talvez na churrasqueira','Vou subir no telhado para pintar a parede']){
+  a.ok(!check(['>'+intro,'>Como pretende gravar?', '<'+reply])[0].values.创意,reply)
+ }
+ a.ok(check(['>'+intro,'<Já pedi a amostra, quero lixar os cantos altos da parede.'])[0].values.创意)
+})
+test('only explicit agreement to adapt a concrete plan binds it to the requested size',()=>{
+ const turns=['>'+intro,'<Vou mostrar a abertura, a firmeza dos degraus da de 3,8 m e o acabamento.',
+  '>O pedido é da escada de inox de 3,2 m. Podemos adaptar sua ideia para essa medida?', '<Pode sim']
+ for(const skus of [['BXG-3.2-A'],['BXG-3.2-A','BXG-3.8-A']]){
+  const [t]=check(turns,skus)
+  a.deepEqual(t.proof.创意,[1,3])
+  a.ok(t.checks.型号适配&&!t.checks['当款 Brief']&&!t.recommended)
+  a.ok(check([...turns,'>https://anbiux-br.pages.dev/inox-b7cbae/'],skus)[0].recommended)
+  a.ok(!check(turns.slice(0,-1),skus)[0].values.创意)
+  a.ok(!check([turns[0],'<Quero fazer um vídeo',...turns.slice(2)],skus)[0].values.创意)
+  a.ok(!check([...turns.slice(0,2),'>O pedido é da de inox de 3,2 m. Pode ser?',turns[3]],skus)[0].values.创意)
+ }
+})
+test('aluminium preference suspends only fit until explicit inox confirmation, retaining proof for the scheduled sweep',()=>{
+ const turns=[...scenario,'<A de alumínio é melhor por ser leve','<Prefiro a de 3,8 m','>Vi seu pedido da escada de aço inox de 3,8 m. Ela atende você?']
+ const [t]=check(turns,undefined,{}, {型号:true})
+ a.equal(t.materialPending,true)
+ a.equal(t.states.型号,null)
+ a.ok(!t.checks.型号适配&&t.checks.具体拍法&&t.checks.无冲突或暂停&&!t.recommended)
+ const {project}=require('./progress-sweep.cjs')
+ const [row]=project({people:[{n:'case',tracks:[t]}]}).rows
+ a.deepEqual(row.inferred.创意.turns,[2,3])
+ a.equal(row.materialPending,true)
+ for(const answer of ['Sim!','Pode ser a de inox.']){
+  const [done]=check([...turns,'<'+answer])
+  a.ok(!done.materialPending&&done.recommended)
+ }
+ a.ok(check([...turns,'<Não sei'])[0].materialPending)
+ a.ok(check([...turns,'>Já divulgou escadas?','<Sim'])[0].materialPending)
+})

@@ -81,6 +81,8 @@ function attach(people,db,seen,now=Date.now(),locks=new Set()){
    if(k==='暂停或冲突'||['意愿','型号'].includes(k)&&value===false||v[k]==null||completed){v[k]=value;inferred.push(k)}
   }
  }
+ const materialPending=s.stage==='待审核'&&!!source?.materialPending
+ if(materialPending&&v.型号!==false)delete v.型号
  const applicationExpired=s.stage==='待审核'&&Number.isFinite(s.expiresAt)&&s.expiresAt<=now
  const pending=s.stage==='待审核'&&!applicationExpired,brief=!!f.brief
  const states={'合作意愿':v.意愿,'商品':!!(s.pid&&s.sku),'型号':v.型号,'Brief':brief,'拍摄创意':v.创意,'带货经历':v.经验??(single&&(f.first||f.prior)||undefined),'作品核查':v.已核作品,'战绩核查':v.已核战绩,'已申请':s.stage==='待确认商品'?undefined:true,'人工已批':['待发货','已发货','处理中','已完成'].includes(s.stage)||undefined,'履约':v.履约}
@@ -89,7 +91,7 @@ function attach(people,db,seen,now=Date.now(),locks=new Set()){
  const valuable=routes.length||p.priorityEvidence||p.priority||p.valid>0||points.lo>=60||num(p.fans)>=(f.family==='梯子'?100000:50000)||num(p.avg)>=(f.family==='梯子'?2000:1000)||v.意愿&&v.创意
  const stale=!!(!conflict&&pending&&progress.length&&valuable&&last?.side==='out'&&e&&last.body?.endsWith(e.reply)&&now-Date.parse(e.at)>=48*3600000&&p.creative?.stage!=='暂停联系'&&v.意愿!==false)
  for(const k in states)states[k]??=null
- p.tracks.push({applicationExpired,expiresAt:s.expiresAt,inferred,proof:source?.proof,filled:record.filled||[],official:{rate:Number.isFinite(official.rate)?official.rate:null,summary:official.summary,priority:official.priority,risk:official.risk,pass:official.pass,related:official.related.length},audit:record.audit,id,sku:s.sku,pid:s.pid,stage:s.stage,states,points,stale,progress,recommended,checks,routes,reason,values:v,at:record.at||'',expired,fields})
+ p.tracks.push({applicationExpired,materialPending,expiresAt:s.expiresAt,inferred,proof:source?.proof,filled:record.filled||[],official:{rate:Number.isFinite(official.rate)?official.rate:null,summary:official.summary,priority:official.priority,risk:official.risk,pass:official.pass,related:official.related.length},audit:record.audit,id,sku:s.sku,pid:s.pid,stage:s.stage,states,points,stale,progress,recommended,checks,routes,reason,values:v,at:record.at||'',expired,fields})
  }
  const open=p.tracks.filter(t=>t.stage==='待审核'),ok=open.filter(t=>t.recommended)
  if(open.length){
@@ -107,7 +109,7 @@ function advance(n,samples,rows,db,item={},works=[]){
  const matched=evidence.correlate(rows,samples.filter(s=>s.n===n&&s.sku))
  for(const [s,source] of matched)matched.set(s,reviewedEvidence(source,db[key(n,s)],rows))
  const values=s=>({...matched.get(s)?.values,...db[key(n,s)]?.values})
- const primary=open.filter(s=>values(s).型号&&values(s).双向交流)
+ const primary=open.filter(s=>!matched.get(s)?.materialPending&&values(s).型号&&values(s).双向交流)
  const s=open.length===1?open[0]:primary.length===1?primary[0]:null
  if(!s?.sku)return '核对商品'
  const v=values(s),f=creative.assess(rows,[s.sku])
@@ -115,6 +117,7 @@ function advance(n,samples,rows,db,item={},works=[]){
  if(!f.family||/暂停|图片|待人工|等创意|等带货/.test(f.stage))return '人工或等待'
  if(v.意愿===false||v.型号===false)return '人工或等待'
  const prev=rows.findLast(x=>x.side==='out')?.body||''
+ if(matched.get(s)?.materialPending)return prev.includes('?')?'人工或等待':'核对商品'
  if(!f.brief&&v.型号===true&&v.双向交流===true)return '补当款Brief'
  if(/\?/.test(prev)&&/a3404|modelo|ipad|gravar|mostrar|experi|link|divulg/i.test(prev))return '人工或等待'
  const incoming=rows.filter(x=>x.side==='in').map(x=>x.body).join(' ')

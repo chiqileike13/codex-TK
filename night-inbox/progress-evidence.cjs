@@ -15,6 +15,16 @@ const family=sku=>/^(TG|BXG)-/.test(sku)?'ladder':sku?.split('-')[0]
 const physical=t=>/\b(?:abertura|abrir|abrindo|aberta|fechar|fechada|fechando|guardar|guardando|guardo|transportar|transportando|carregando|dobrar|dobrada|estender|estendida|recolhida|montagem|instala\w*|encaix\w*|antes e depois|unboxing|virando suporte|como suporte|como fica|onde cabe|como cabe|espaco que|porta[ -]?mala[s]?|compacta|armazenar|recolher|extensao)\b/.test(t)
 const scene=t=>/\b(?:pintura|jardim|quintal|garagem|obra|oficina|chacara|bancada|mesa|escrivaninha|rotina|setup|piscina|em casa|no trabalho|no carro|assistindo|serie|brilho|transforma\w* em suporte)\b/.test(t)
 const film=t=>/\b(?:mostr\w*|grav\w*|film\w*|apresent\w*|explic\w*|demonstr\w*|fazer um video|faco um video|video|corte|compar\w*|live)\b/.test(t)
+const shortYes=t=>/^(?:si+m+|pode si+m+|otima ideia)[\s!.,\p{Extended_Pictographic}\uFE0F]*$/u.test(t)
+const ladderScene=t=>/\b(?:(?:lixar|lixando|lixamento|pintar|pintando|pintura)\b.{0,55}\b(?:paredes?|cantos?|teto|portas?|muros?)|(?:diy|faca voce mesmo)\b.{0,48}\bpint\w+|mezanino|churrasqueira|instala\w+\b.{0,55}\b(?:(?:varios|diferentes|diversos) (?:locais|ambientes)|(?:locais|ambientes) diferentes))\b/.test(t)
+const creatorIdea=(t,ladder,asked=false)=>{
+ if(/(?:geralmente|costumo|gravo bastante|ja gravei|normalmente)/.test(t))return false
+ if(ladder&&ladderScene(t)&&(asked&&!/\b(?:ja|trabalho com|sou|fiz|gravei|lixei|pintei)\b/.test(t)||/\b(?:vou|pretendo|quero|farei|pensei|posso|ideia|mostraria|gravaria)\b/.test(t)))return true
+ return film(t)&&(physical(t)||scene(t))&&/\b(?:vou|pretendo|quero|faria|farei|faco|gravo|gravaria|mostraria|mostro|posso|pensei|ideia|corte|mostrar|gravando|fazer)\b/.test(t)
+}
+const aluminium=t=>/\b(?:prefiro|quero|escolhi|melhor|preferencia)\b.{0,28}\baluminio\b|\baluminio (?:e |seria )?(?:bem |muito )?melhor\b/.test(t)
+const inoxQuestion=t=>/\binox(?:idavel)?\b/.test(t)&&/\b(?:serve|funciona|pode ser|tudo bem|adequad[oa]|atende|de acordo|aceita|confirma)\b/.test(t)&&t.split('?').length===2&&!/\b(?:ou|ja vendeu|ja gravou|link|aluminio)\b/.test(t)
+const inoxChoice=t=>/\b(?:aceito|quero|pode ser|prefiro|confirmo|topo|estou de acordo com)\b.{0,28}\binox(?:idavel)?\b|\binox(?:idavel)? (?:serve|funciona|pode ser|me atende|esta otimo)\b/.test(t)
 const risk=t=>/\b(?:telhado|em cima da casa|ultimo degrau|subir (?:na laje|no muro)|escalar (?:o muro|o telhado)|teste de peso|aguentar meu peso|limpar o ventilador|trabalho em altura)\b/.test(t.replace(/(?:sem|nao (?:vou|precisa|pretendo)) (?:precisar )?(?:de )?subir(?: (?:na escada|no telhado))?/g,''))
 const accepted=t=>/\b(?:adorei|gostei|amei) (?:a |essa |da |dessa )(?:ideia|sugestao)\b|\b(?:comeco a gravar seguindo|fica combinado)\b|\b(?:farei|faco|vou fazer|vou gravar|gravo|posso fazer|faria|vamos fazer|vou mostrar|vou seguir|seguirei|pode deixar)\b.{0,35}\b(?:assim|isso|dessa (?:forma|maneira)|desse jeito|conforme|roteiro|sugestao|ideia|como (?:voces|voce)|do jeito)\b|^(?:otim[oa]|perfeito|sim+|combinado|adorei|claro|topo|fechado|pode ser)[\s!,.]*(?:\s*(?:otima ideia|adorei a ideia|farei|vou fazer|faco|combinado|perfeito|sim+|claro|topo|pode ser|pode deixar)\b|[!. ]*$)/.test(t)
 const intent=t=>/\b(?:aceito|topo|estou de acordo|quero|tenho interesse|fiz a solicitacao|solicitei|prefiro|vou fazer|adoraria|farei|combinado|vou gravar|vou mostrar|gravo|posso fazer|posso gravar|pretendo|sim+)\b/.test(t)
@@ -39,6 +49,7 @@ function findTarget(t,products){
 function correlate(rows,products){
  const bySku=new Map(products.map(s=>[s,{values:{},proof:{}}]))
  let joint=null,safety=null,focus=products.length===1?products[0]:null,proposal,offered,shop=false
+ let priorPlan,question,material
  for(const [i,r] of rows.entries()){
   if(!['in','out'].includes(r.side)||!r.body||r.system||r.card||r.automated||/^(?:免费样品|商品已添加|在达人回复之前|平台提醒|\[)/.test(r.body.trim()))continue
   const written=r.side==='out'&&r.body.includes('anbiux-br.pages.dev/')?r.body.split(/\n(?:Escada Retr[aá]til |Escada Multifuncional |Kit Capa |Smart Case |免费样品)/i)[0]:r.body
@@ -47,7 +58,7 @@ function correlate(rows,products){
   if(!body&&!/anbiux-br\.pages\.dev/.test(t))continue
   // Both sizes are independently named by the creator and repeated in one shared demonstration.
   const prevJoint=joint; joint=null
-  if(r.side==='in'&&prevJoint&&accepted(body)&&!/\b(?:nao|mas|talvez|so|apenas|porem)\b|\?/.test(body)&&!sizes(body).length){
+  if(r.side==='in'&&prevJoint&&(accepted(body)||shortYes(body))&&!/\b(?:nao|mas|talvez|so|apenas|porem)\b|\?/.test(body)&&!sizes(body).length){
    for(const s of prevJoint.targets){
     const rec=bySku.get(s)
     for(const k of ['意愿','双向交流','型号','创意']){
@@ -71,17 +82,37 @@ function correlate(rows,products){
    if(resolved!==focus){proposal=null;offered=null;safety=null}
    focus=resolved
   }
+  const ladder=family(focus?.sku)==='ladder'
+  const plan=priorPlan,asked=question,metal=material
+  priorPlan=question=material=null
   if(r.side==='out'){
    shop=true
    safety=focus&&/sem subir|nao suba|nunca suba/.test(body)&&/do chao|no chao|piso plano/.test(body)&&!body.includes('?')?{focus,i}:null
-   proposal=focus&&film(body)&&(physical(body)||scene(body))&&!risk(body)&&!/\b(?:ja (?:fez|gravou|vendeu)|link|qual (?:modelo|tamanho)|pode me mandar|aprovacao|prazo)\b/.test(body)&&!/\?.+\?/.test(body)?{focus,i,dimension:resolved===focus&&/\b\d[.m]\d/.test(body)}:null
+   const clean=!risk(body)&&!/\b(?:ja (?:fez|gravou|vendeu)|link|qual (?:modelo|tamanho)|pode me mandar|aprovacao|prazo)\b/.test(body)&&!/\?.+\?/.test(body)
+   const dimension=ladder&&resolved===focus&&sizes(body).length===1
+   if(ladder&&clean&&film(body)&&body.includes('?'))question=focus
+   if(ladder&&inoxQuestion(body))material={focus,i}
+   proposal=focus&&clean&&film(body)&&(physical(body)||scene(body)||ladder&&ladderScene(body))?{focus,i,dimension}:null
+   // Only an explicit adaptation and the creator's next agreement bind a
+   // different size. The previous sample need not be in the pending list.
+   if(plan&&dimension&&clean&&focus.sku.startsWith(plan.series)&&/\badapt\w*\b.{0,36}\b(?:ideia|roteiro|video|cena)\b/.test(body)&&body.includes('?')){
+    proposal={focus,i,dimension,from:plan.i}
+   }
    if(focus&&specific)offered=focus
    continue
   }
   const prev=proposal;proposal=null
+  if(!risk(body)&&!/\b(?:nao|nunca|mas|porem|talvez|desisti|aluminio|ipad|macbook)\b|\?/.test(body)&&
+    sizes(body).length===1&&/\b(?:escada|degraus?|inox|carbono)\b/.test(body)&&creatorIdea(body,true)){
+   const series=ladder?focus.sku.split('-')[0]+'-':/carbono/.test(body)?'TG-':/inox/.test(body)||/^3[.][28]$/.test(sizes(body)[0])?'BXG-':null
+   if(series)priorPlan={series,i}
+  }
   if(!focus)continue
   const rec=bySku.get(focus)
   const mark=(k,v=true,from=i)=>{rec.values[k]=v;rec.proof[k]=[from,i]}
+  if(focus.sku.startsWith('BXG-')&&aluminium(body)&&!/\bnao\b|\?/.test(body)){
+   rec.materialPending=true;rec.proof.materialPending=[i,i]
+  }
   if(/\b(?:nao (?:quero mais|tenho interesse|vou participar)|desisti|cancelei (?:o pedido|a solicitacao)|retirei (?:o pedido|a solicitacao))\b/.test(body)){mark('意愿',false);continue}
   if(rec.values.暂停或冲突&&/\b(?:vou|farei|gravarei|gravar|fazer|filmar)\b.{0,65}\b(?:do chao|no chao|em solo)\b/.test(body)&&!risk(body)&&!/\b(?:nao|mas|talvez)\b|\?/.test(body)){
    delete rec.values.暂停或冲突;delete rec.proof.暂停或冲突;mark('双向交流',shop);mark('意愿')
@@ -95,10 +126,13 @@ function correlate(rows,products){
   if(safety?.focus===focus&&rec.values.暂停或冲突&&/^(?:ok\b|combinado\b|entendi\b|sim\b|pode deixar\b|perfeito\b)/.test(answer)){
    delete rec.values.暂停或冲突;delete rec.proof.暂停或冲突;safety=null
   }
-  const agrees=prev?.focus===focus&&accepted(answer)
-  const idea=agrees||!/(?:geralmente|costumo|gravo bastante|ja gravei|normalmente)/.test(body)&&film(body)&&(physical(body)||scene(body))&&/\b(?:vou|pretendo|quero|faria|farei|faco|gravo|gravaria|mostraria|mostro|posso|pensei|ideia|corte|mostrar|gravando|fazer)\b/.test(body)
-  if(idea){mark('创意',true,agrees?prev.i:i);mark('意愿')}
-  const ladder=family(focus.sku)==='ladder'
+  if(rec.materialPending&&!/\b(?:ou|aluminio)\b/.test(answer)&&(inoxChoice(answer)||metal?.focus===focus&&(shortYes(answer)||accepted(answer)))){
+   delete rec.materialPending
+   mark('型号',true,metal?.i??i)
+  }
+  const agrees=prev?.focus===focus&&(accepted(answer)||shortYes(answer))
+  const idea=agrees||creatorIdea(body,ladder,asked===focus)
+  if(idea){mark('创意',true,agrees?prev.from??prev.i:i);mark('意愿')}
   const chosen=ladder&&resolved===focus&&/\b\d[.m]\d/.test(body)&&(/\b(?:pedi|escolhi|solicitei|consegui solicitar|prefiro|pode ser|optei|seria|a de|quero|modelo|aceito|topo)\b/.test(body)||idea||/^(?:a |de )?\d[.m]\d0?\s*m?[!. ]*$/.test(body))
   if(ladder&&agrees&&prev.dimension)mark('型号',true,prev.i)
   if(chosen||ladder&&focus===offered&&/\b(?:essa|esta) escada\b/.test(body)&&intent(body))mark('型号')
@@ -135,6 +169,7 @@ function correlate(rows,products){
    }
   }
  }
+ for(const rec of bySku.values())if(rec.materialPending&&rec.values.型号!==false)delete rec.values.型号
  return bySku
 }
 function answered(tracks,reply){

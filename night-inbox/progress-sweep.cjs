@@ -12,7 +12,8 @@ function project(view){
    if(t.deferred)missing.push('同类履约中')
    const inferred=Object.fromEntries(t.inferred.map(k=>[k,{value:t.values[k],turns:t.proof?.[k]}]))
    const recommended=!!(t.recommended&&!missing.length&&!p.reviewHold&&!p.workflow?.conflict)
-   rows.push({next:require('./next-action.cjs').actionFor(t,p),n:p.n,id:t.id,sku:t.sku,pid:t.pid,threadAt:p.thread?.at,inferred,checks:t.checks,missing,routes:t.routes,rate:t.official?.rate,avg:p.avg,recommended})
+   rows.push({next:require('./next-action.cjs').actionFor(t,p),n:p.n,id:t.id,sku:t.sku,pid:t.pid,threadAt:p.thread?.at,inferred,checks:t.checks,missing,routes:t.routes,rate:t.official?.rate,avg:p.avg,recommended,
+    ...(t.materialPending?{materialPending:true,materialTurns:t.proof?.materialPending}:{})})
   }
  }
  rows.sort((a,b)=>a.id.localeCompare(b.id))

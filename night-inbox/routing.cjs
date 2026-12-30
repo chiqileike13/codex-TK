@@ -100,7 +100,12 @@ module.exports.selectExactRow=function selectExactRow(n,shop,doc,url){
  if(input?.value!==n)return false
  // The empty inbox has no composer until a contact is selected. Never
  // switch away from an existing conversation if its editor is unavailable.
- if(draft?draft.value!=='':doc.querySelector('[class^="chatRoom-"],textarea,[contenteditable="true"],[data-conversation-id]'))return false
+ if(draft){if(draft.value!=='')return false}
+ else{
+  const room=doc.querySelector('[class^="chatRoom-"]')
+  if(room&&!String(room.firstElementChild?.className||'').startsWith('emptyWrapper-'))return false
+  if(doc.querySelector('textarea,[contenteditable="true"],[data-conversation-id]'))return false
+ }
  const hits=Array.from(doc.querySelectorAll('[class^="contactCard-"]'),e=>e.querySelector('[class^="uname-"]'))
   .filter(e=>e?.innerText.trim()===n&&(!e.getClientRects||e.getClientRects().length>0)&&!e.closest('[hidden],[aria-hidden="true"]'))
  if(hits.length!==1||hits[0].closest('a,button,[contenteditable="true"]'))return false

@@ -20,6 +20,11 @@ test('exact prior receipt permits one correction, not a repeated question or cro
  p.thread.rows.unshift({side:'out',body:x.action.guide.url})
  assert.ok(!m.recheck(p,x,state,now))
 })
+test('a corrective reference must wait for an unresolved material choice',()=>{
+ const {p,state,d,now}=scenario()
+ p.tracks[0].materialPending=true
+ assert.ok(!mod().prepare(p,state,d,now))
+})
 test('stop on a new reply, changed order, incomplete thread, missing or uncertain receipt, hold or reused topic',()=>{
  for(const change of [
   ({p})=>p.thread.rows.push({side:'in',body:'Ok'}),

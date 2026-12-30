@@ -16,6 +16,47 @@ function key(sku=''){
  return products[s.replace(/^(IPAD-\w+|MAC-\w+)-\d+$/,'$1').replace(/^((?:TG|BXG)-\d\.\d)-[A-Z]$/,'$1')]?.[0]
 }
 const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+function hasBrief(text,sku){
+ const k=key(sku)
+ return !!k&&[k,k+'-b'].some(slug=>urls.includes(base+slug+'/')&&String(text||'').includes(base+slug+'/'))
+}
+function positive(m){
+ const turn=m.slice(m.findLastIndex(r=>r.side==='out')+1)
+ if(!turn.length||turn.some(r=>r.side!=='in'||r.image||r.pics?.length||r.card||r.system))return false
+ const t=fold(turn.map(r=>r.body||'').join(' ')).trim()
+ if(/[?@<>]|https?:|\b(?:nao|nunca|mas|se|talvez|sem|porem|outro|outra|errad\w*|trocar|mudar|aluminio|desisti|cancel\w*|comiss\w*|pag\w*|valor|preco|fixo|pix|cache|aprov\w*|problema|prazo|estoque|demora|quando|quanto|recebi|link|perigo|telhado|altura|degrau)\b/.test(t))return false
+ return /\b(?:(?:topo|aceito|quero|adoraria|vamos|tenho interesse)(?: muito)?(?: (?:em )?fazer)? (?:essa |a |uma |na )?parceria|tenho interesse|(?:vou|quero|posso|pretendo) (?:gravar|mostrar|filmar|divulgar|fazer (?:um )?video)|farei (?:um )?video)\b|^(?:sim[,! ]+)?(?:topo|aceito|vamos sim)[.! ]*$/.test(t)
+}
+// A verified application identifies the reference. It does not establish
+// compatibility, agreement with the new size or a scene for recommendation.
+function pendingReference(p,t,m){
+ if(!t||!p||t.materialPending||!t.checks.当款待审核||!t.checks.无冲突或暂停||t.checks['当款 Brief']||
+    !/^(?:BXG|TG)-/.test(t.sku)||!positive(m)||p.tracks.filter(x=>x.stage==='待审核').length!==1)return false
+ const open=(p.samples||[]).filter(s=>s.stage==='待审核')
+ const s=open[0]
+ if(open.length!==1||s.n!==p.n||!s.application||s.pid!==t.pid||s.sku!==t.sku)return false
+ const rows=p.thread.rows
+ const selected=rows.findLast(r=>r.side==='in'&&!r.card&&!r.system&&/\b\d[.,m]\d|\b(?:inox|carbono|aluminio|ipad|macbook)\b/.test(fold(r.body||'')))
+ if(!selected)return true
+ const text=fold(selected.body).replace(/(\d),(\d)/g,'$1.$2')
+ return !/aluminio/.test(text)&&require('./progress-evidence.cjs').findTarget(text,[t])===t
+}
+function forTurn(m,skus=[],prior=[],{applied,track,history=[],pending,current}={}){
+ const scoped=applied||pending||track
+ const choices=scoped?(track?[track.sku]:[]):skus
+ const flow=require('./creative-flow.cjs').assess([...history,...m],choices)
+ const sent=prior.concat(history.filter(r=>r.side==='out').map(r=>r.body))
+ if(!scoped)return {flow,guide:select(m,choices,sent)}
+ if(!track||track.materialPending||!flow.url||flow.brief||track.checks['当款 Brief']||
+    !track.checks.当款待审核||!track.checks.无冲突或暂停||sent.some(x=>hasBrief(x,track.sku)))return {flow}
+ if(pendingReference(current,track,m))return {flow,guide:{url:flow.url}}
+ if(!track.checks.型号适配)return {flow}
+ const choice=select(m,choices,sent)
+ if(choice)return {flow,guide:hasBrief(choice.url,track.sku)?choice:undefined}
+ const body=fold(m.at(-1)?.body||'')
+ if(['补 Brief','交流拍法'].includes(flow.stage)&&/^(?:eu )?(?:ja |acabei de )?(?:solicitei|pedi|fiz a solicitacao)(?: (?:a |uma )?amostra(?: gratis)?)?[.! ]*$/.test(body))return {flow,guide:{url:flow.url}}
+ return {flow}
+}
 function select(m,skus=[],sent=[]){
  const last=m.findLastIndex(x=>x.side==='out')
  const text=xs=>fold(xs.map(x=>x.body||'').join(' ').replace(/https?:\/\/\S+/gi,''))
@@ -73,4 +114,4 @@ function safe(pt,r,valid){
  const end=' '+note+' '+r.url
  return pt.endsWith(end)&&valid(pt.slice(0,-end.length))&&!pt.slice(0,-end.length).includes(note)
 }
-module.exports={select,key,urls,attach,safe,note,noteZh}
+module.exports={select,key,urls,attach,safe,note,noteZh,hasBrief,pendingReference,forTurn}
